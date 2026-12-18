@@ -17,6 +17,7 @@ Una página web estática que lee el Excel mensual de target, aplica las reglas 
 | `m_pos` | `Account_vv & pos` → `id_vv` (también prueba con `pos_vv`) |
 | `super` | Supervisor → `id_ur` (id_sup_tg) e `id_lv` |
 | `cv_first` | Plan inicial: cuántas coberturas tiene cada POS. Es el tope; nunca se cuenta más. |
+| `excluir` | (Opcional) POS que no cuentan para el supervisor. Ver abajo. |
 | `h_cv` | Solo datos del promotor: `id_ur`, `id_ty`, `id_ps`, `id_lv` del **último día que el promotor aparece** en `h_cv`. También sirve para deducir `zona → id_zn` y para validar contra `tg`. |
 
 El DNI se trata siempre como texto de 8 dígitos, completando con ceros a la izquierda (5054816 → 05054816).
@@ -38,6 +39,25 @@ El DNI se trata siempre como texto de 8 dígitos, completando con ceros a la izq
 5. Por defecto, las rutas sin promotor (OPEN / SUPERVISOR) suman al supervisor sin la regla de días. Las dos cosas se pueden cambiar.
 
 Días = `FECHA_FIN − FECHA_INICIO + 1` (de `tg`).
+
+## Exclusiones manuales (POS que no cuentan para el supervisor)
+
+El POS excluido no suma al supervisor. El promotor **sí** sigue cobrando su target. Hay tres formas de excluir y se pueden combinar:
+
+1. **Pestaña `excluir` en el Excel** (recomendado, porque queda guardado con el archivo del mes):
+
+   | Supervisor | pos | Motivo |
+   |---|---|---|
+   | Frank Paiva | Tf_Piureal | Acordado con FFVV |
+   | | Cac Ayacucho | Fuera de meta este mes |
+
+   - La columna `pos` (o `POS_vv`) o la columna `id_vv` es obligatoria.
+   - `Supervisor`, `Account_vv` y `Motivo` son opcionales.
+   - Si dejas vacío el supervisor, se excluye el POS para todos.
+2. **Caja de texto en la página:** una línea por POS, con el formato `Supervisor | POS`, solo el POS o su `id_vv`. Se guarda solo en tu navegador.
+3. **Botón Excluir** en la pestaña **Detalle por ruta**: escribe la línea en la caja por ti.
+
+Las exclusiones aplicadas y las que no encontraron el POS aparecen en **Alertas**.
 
 ## Alertas
 
