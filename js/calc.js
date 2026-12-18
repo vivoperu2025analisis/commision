@@ -11,6 +11,8 @@
  *   cv_first  -> Account_vv, POS_vv, DNI            (plan inicial: cobertura máxima por POS)
  *   h_cv      -> fecha, DNI, id_ur, id_ty, id_lv, id_ps, id_vv, id_zn, id_sup_cv
  *                (solo para datos del promotor, tomados del último día que aparece)
+ *   excluir   -> (opcional) POS que NO cuentan para el supervisor: Supervisor (opcional), Account_vv (opcional),
+ *                pos o id_vv, Motivo (opcional). El promotor sigue cobrando su target normal.
  */
 (function (root) {
   'use strict';
@@ -21,6 +23,7 @@
     round: 'ceil',     // el target no puede ser decimal: 'ceil' (siempre al entero de arriba), 'round' (normal), 'floor' (abajo)
     openHalf: false,   // aplicar regla de días a rutas sin promotor
     openInc: true,     // incluir rutas sin promotor en el target del supervisor
+    exclude: [],       // exclusiones escritas en la página: 'id_vv', 'POS' o 'Supervisor | POS'
     fecha: ''          // fecha de carga / último día del mes 'YYYY-MM-DD'; vacío = último FECHA_FIN de tg
   };
 
@@ -66,8 +69,25 @@
       mp: table(sheets, ['m_pos'], ['id_vv', 'pos', 'account_vv']),
       sp: table(sheets, ['super'], ['supervisor', 'id_ur', 'id_lv']),
       cf: table(sheets, ['cv_first'], ['Account_vv', 'POS_vv']),
-      hc: table(sheets, ['h_cv'], ['fecha', 'DNI', 'id_ur', 'id_vv', 'id_ty', 'id_lv', 'id_ps'])
+      hc: table(sheets, ['h_cv'], ['fecha', 'DNI', 'id_ur', 'id_vv', 'id_ty', 'id_lv', 'id_ps']),
+      ex: loadExclude(sheets)
     };
+  }
+
+  // Pestaña opcional "excluir": acepta columnas pos / POS_vv / id_vv, y opcionales Supervisor, Account_vv, Motivo
+  function loadExclude(sheets) {
+    const key = Object.keys(sheets).find(k => /^excluir/i.test(k.trim()));
+    if (!key) return [];
+    const A = sheets[key];
+    const hi = A.findIndex(r => r && r.some(x => /^(pos|pos_vv|id_vv)$/i.test(String(x ?? '').trim())));
+    if (hi < 0) throw new Error(`La pestaña ${key} necesita una columna pos, POS_vv o id_vv`);
+    const H = A[hi].map(h => String(h ?? '').trim().toLowerCase());
+    const col = (...n) => H.findIndex(h => n.includes(h));
+    const ci = { sup: col('supervisor'), acc: col('account_vv'), pos: col('pos', 'pos_vv'), vv: col('id_vv'), mot: col('motivo', 'comentario', 'obs') };
+    return A.slice(hi + 1).filter(r => r && r.some(x => x !== null && x !== '')).map(r => ({
+      sup: ci.sup >= 0 ? r[ci.sup] : null, acc: ci.acc >= 0 ? r[ci.acc] : null, pos: ci.pos >= 0 ? r[ci.pos] : null,
+      id_vv: ci.vv >= 0 ? num(r[ci.vv]) : null, motivo: ci.mot >= 0 ? r[ci.mot] : null, origen: 'pestaña ' + key
+    })).filter(e => e.pos || e.id_vv != null);
   }
 
   function compute(book, opt) {
@@ -184,8 +204,31 @@
     // con tope en el plan inicial (cv_first), mínimo 1.
     const G = new Map();
     for (const r of rows) { const k = r.sup + '|' + (r.id_vv ?? 'POS:' + norm(r.accVV + r.pos)); (G.get(k) || G.set(k, []).get(k)).push(r); }
+    // exclusiones manuales (pestaña excluir + caja de la página)
+    const exList = (book.ex || []).concat((p.exclude || []).map(t => String(t).trim()).filter(Boolean).map(t => {
+      const [a, b] = t.includes('|') ? t.split('|').map(x => x.trim()) : [null, t];
+      return { sup: a, pos: num(b) == null ? b : null, id_vv: num(b), acc: null, motivo: null, origen: 'página' };
+    }));
+    const exHit = new Set();
+    const exOf = r => {
+      for (let i = 0; i < exList.length; i++) {
+        const e = exList[i];
+        if (e.sup && norm(e.sup) !== norm(r.sup)) continue;
+        if (e.acc && norm(e.acc) !== norm(r.accVV)) continue;
+        const okVV = e.id_vv != null && e.id_vv === r.id_vv;
+        const okPos = e.pos && (norm(e.pos) === norm(r.pos) || norm(e.pos) === norm(r.pos_vv));
+        if (okVV || okPos) { exHit.add(i); return e; }
+      }
+      return null;
+    };
     const det = [], sobre = [], noPlan = [];
     for (const [k, g] of G) {
+      const ex = exOf(g[0]);
+      if (ex) {
+        g.forEach((r, j) => det.push(Object.assign({}, r, { grp: k, first: j === 0, n: g.length, rep: false, slots: 0, cap: planOf(r) || 1, act: 0, dbl: false, use: false, half: false, val: 0, excl: true,
+          why: 'Excluida manualmente' + (ex.motivo ? ': ' + ex.motivo : '') + ` (${ex.origen})` })));
+        continue;
+      }
       const cap0 = planOf(g[0]);
       const cap = cap0 || 1;
       if (!cap0) noPlan.push(`${g[0].pos} (${g[0].sup})`);
@@ -212,17 +255,24 @@
         det.push(Object.assign({}, r, { grp: k, first: j === 0, n: g.length, rep: g.length > slots, slots, cap, act: act.size, dbl: multiSlot, use, half, val, why }));
       });
     }
+    const exUsed = [...exHit].map(i => exList[i]);
+    if (exUsed.length) warn('POS excluidos del target de supervisor', 'Excluidos a mano. No suman al supervisor; el promotor sigue cobrando su target.',
+      det.filter(d => d.excl && d.first).map(d => { const t = det.filter(x => x.grp === d.grp).reduce((s, x) => s + x.tg, 0);
+        return `${d.pos} (${d.sup}) · ${d.n} fila${d.n > 1 ? 's' : ''} en tg, target ${t} · ${d.why.replace('Excluida manualmente', '').replace(/^: /, 'motivo: ')}`; }), 'info');
+    const exMiss = exList.filter((e, i) => !exHit.has(i));
+    if (exMiss.length) warn('Exclusión que no encontró el POS', 'Revisa que el nombre del POS o el id_vv estén bien escritos.', exMiss.map(e => `${e.sup ? e.sup + ' | ' : ''}${e.pos ?? e.id_vv} (${e.origen})`));
     if (sobre.length) warn('Más cobertura que el plan inicial', 'Al último día del mes hay más promotores que en cv_first. Solo cuentan los del plan (nunca más).', sobre);
     if (noPlan.length) warn('POS que no está en cv_first', 'No figura en el plan inicial; se considera cobertura 1.', [...new Set(noPlan)], 'info');
     det.sort((a, b) => a.sup.localeCompare(b.sup) || String(a.pos).localeCompare(String(b.pos)) || (b.use - a.use) || b.dias - a.dias);
 
     const S = new Map();
     for (const d of det) {
-      let o = S.get(d.sup); if (!o) S.set(d.sup, o = { sup: d.sup, zone: d.zone, rutas: new Set(), rep: new Set(), dbl: new Set(), half: 0, base: 0, fin: 0 });
+      let o = S.get(d.sup); if (!o) S.set(d.sup, o = { sup: d.sup, zone: d.zone, rutas: new Set(), rep: new Set(), dbl: new Set(), exc: new Set(), excTg: 0, half: 0, base: 0, fin: 0 });
+      if (d.excl) { o.exc.add(d.grp); o.excTg += d.tg; }
       o.rutas.add(d.grp); if (d.rep) o.rep.add(d.grp); if (d.dbl) o.dbl.add(d.grp);
       if (d.use) { o.base += d.tg; o.fin += d.val; if (d.half) o.half++; }
     }
-    const sups = [...S.values()].map(o => Object.assign(o, { rutas: o.rutas.size, rep: o.rep.size, dbl: o.dbl.size })).sort((a, b) => b.fin - a.fin);
+    const sups = [...S.values()].map(o => Object.assign(o, { rutas: o.rutas.size, rep: o.rep.size, dbl: o.dbl.size, exc: o.exc.size })).sort((a, b) => b.fin - a.fin);
 
     // SQL supervisor: (fecha, id_sup_tg, id_zn, id_vv, 'Account_int', tg_sup, id_lv)
     const SQ = new Map();
