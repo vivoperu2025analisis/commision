@@ -1,5 +1,6 @@
 /* Interfaz: lee el Excel, llama a TargetCalc y pinta tablas, alertas y SQL. */
 {
+window.TARGET_APP_VERSION = '2026-12-18f';
 const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = v => (Math.round(v * 100) / 100).toLocaleString('es-PE');

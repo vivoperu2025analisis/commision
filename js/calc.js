@@ -113,11 +113,12 @@
     const supName = new Map(); for (const r of book.sp) if (r.supervisor && num(r.id_ur) != null && !supName.has(num(r.id_ur))) supName.set(num(r.id_ur), r.supervisor);
 
     // h_cv: último día de cada DNI (datos del promotor) y validaciones por DNI|id_vv
-    const hLast = new Map(), hPair = new Map(), vvZn = new Map();
+    const hLast = new Map(), hPair = new Map(), vvZn = new Map(), hSupDay = new Map();
     for (const r of book.hc) {
       const d = dni8(r.DNI), f = toISO(r.fecha); if (!d || !f) continue;
       const cur = hLast.get(d);
       if (!cur || f > cur.f) hLast.set(d, { f, id_ur: num(r.id_ur), id_ty: num(r.id_ty), id_lv: num(r.id_lv), id_ps: num(r.id_ps) });
+      if (r.id_sup_cv != null) { const m = hSupDay.get(d) || []; m.push([f, num(r.id_sup_cv)]); hSupDay.set(d, m); }
       const k = d + '|' + num(r.id_vv); let o = hPair.get(k); if (!o) hPair.set(k, o = { sups: new Set(), ini: f, fin: f });
       if (r.id_sup_cv != null) o.sups.add(num(r.id_sup_cv)); if (f < o.ini) o.ini = f; if (f > o.fin) o.fin = f;
       if (r.id_zn != null) { const z = vvZn.get(num(r.id_vv)) || new Map(); z.set(num(r.id_zn), (z.get(num(r.id_zn)) || 0) + 1); vvZn.set(num(r.id_vv), z); }
@@ -158,8 +159,14 @@
     const bySupD = new Map();
     for (const r of rows) if (r.dni) { let o = bySupD.get(r.dni); if (!o) bySupD.set(r.dni, o = { prom: r.prom, sups: new Map() });
       const s = o.sups.get(r.sup) || { ini: r.ini, fin: r.fin }; if (r.ini < s.ini) s.ini = r.ini; if (r.fin > s.fin) s.fin = r.fin; o.sups.set(r.sup, s); }
-    const multi = [...bySupD.entries()].filter(([, o]) => o.sups.size > 1).map(([dni, o]) => ({ dni, prom: o.prom, sups: [...o.sups.entries()].map(([s, v]) => ({ sup: s, ini: v.ini, fin: v.fin })).sort((a, b) => a.ini.localeCompare(b.ini) || a.fin.localeCompare(b.fin)) }));
-    if (multi.length) warn('Promotor con más de un supervisor', 'Estuvo con más de un supervisor en el mes. Su target va a cada supervisor según la ruta.', multi.map(m => `${m.prom} (${m.dni}): ` + m.sups.map(s => `${s.sup} ${s.ini.slice(5)}→${s.fin.slice(5)}`).join(' | ')));
+    const multi = [...bySupD.entries()].filter(([, o]) => o.sups.size > 1).map(([dni, o]) => ({ dni, prom: o.prom, id_ur: hLast.get(dni)?.id_ur ?? null,
+      sups: [...o.sups.entries()].map(([s, v]) => {
+        // id del supervisor en super (el que va al SQL) y el id_sup_cv que figura en h_cv para ese promotor en esas fechas
+        const cv = [...new Set((hSupDay.get(dni) || []).filter(([f]) => f >= v.ini && f <= v.fin).map(x => x[1]))];
+        return { sup: s, id_sup: supMap.get(norm(s))?.id_ur ?? null, id_sup_cv: cv, ini: v.ini, fin: v.fin };
+      }).sort((a, b) => a.ini.localeCompare(b.ini) || a.fin.localeCompare(b.fin)) }));
+    if (multi.length) warn('Promotor con más de un supervisor', 'Estuvo con más de un supervisor en el mes. Su target va a cada supervisor según la ruta. id_sup = id del supervisor en super (el del SQL); id_sup_cv = el que figura en h_cv en esas fechas.',
+      multi.map(m => `${m.prom} (DNI ${m.dni} · id_ur ${m.id_ur ?? '—'}): ` + m.sups.map(s => `${s.sup} [id_sup ${s.id_sup ?? '—'} · id_sup_cv ${s.id_sup_cv.length ? s.id_sup_cv.join('/') : '—'}${s.id_sup_cv.length && !s.id_sup_cv.includes(s.id_sup) ? ' ≠' : ''}] ${s.ini.slice(5)}→${s.fin.slice(5)}`).join(' | ')));
 
     // supervisor con más de una zona / zona con más de un supervisor (según tg)
     const supZ = new Map(), zSup = new Map();
@@ -321,6 +328,6 @@
   const promoterSQL = (R, header) => toSQL(R.proSQL, o => `(${sqlStr(R.fecha)},${sqlNum(o.id_ur)},${sqlNum(o.id_vv)},${sqlNum(o.id_ty)},${sqlNum(o.id_ps)},${sqlNum(o.id_lv)},${sqlNum(o.tg)})`, header);
   const supervisorSQL = (R, header) => toSQL(R.supSQL, o => `(${sqlStr(R.fecha)},${sqlNum(o.id_sup)},${sqlNum(o.id_zn)},${sqlNum(o.id_vv)},${sqlStr(o.acc)},${sqlNum(o.tg)},${sqlNum(o.id_lv)})`, header);
 
-  const api = { DEFAULTS, load, compute, promoterSQL, supervisorSQL, toISO, dni8 };
+  const api = { VERSION: '2026-12-18f', DEFAULTS, load, compute, promoterSQL, supervisorSQL, toISO, dni8 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TargetCalc = api;
 })(typeof self !== 'undefined' ? self : this);
