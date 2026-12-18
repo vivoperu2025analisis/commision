@@ -165,8 +165,8 @@
         const cv = [...new Set((hSupDay.get(dni) || []).filter(([f]) => f >= v.ini && f <= v.fin).map(x => x[1]))];
         return { sup: s, id_sup: supMap.get(norm(s))?.id_ur ?? null, id_sup_cv: cv, ini: v.ini, fin: v.fin };
       }).sort((a, b) => a.ini.localeCompare(b.ini) || a.fin.localeCompare(b.fin)) }));
-    if (multi.length) warn('Promotor con más de un supervisor', 'Estuvo con más de un supervisor en el mes. Su target va a cada supervisor según la ruta. id_sup = id del supervisor en super (el del SQL); id_sup_cv = el que figura en h_cv en esas fechas.',
-      multi.map(m => `${m.prom} (DNI ${m.dni} · id_ur ${m.id_ur ?? '—'}): ` + m.sups.map(s => `${s.sup} [id_sup ${s.id_sup ?? '—'} · id_sup_cv ${s.id_sup_cv.length ? s.id_sup_cv.join('/') : '—'}${s.id_sup_cv.length && !s.id_sup_cv.includes(s.id_sup) ? ' ≠' : ''}] ${s.ini.slice(5)}→${s.fin.slice(5)}`).join(' | ')));
+    if (multi.length) warn('Promotor con más de un supervisor', 'Estuvo con más de un supervisor en el mes. Su target va a cada supervisor según la ruta. Se considera el id_sup (pestaña super), que es el que va al SQL; id_sup_cv es solo referencia de h_cv (≠ si no coincide).',
+      multi.map(m => `${m.prom} (DNI ${m.dni} · **id_ur ${m.id_ur ?? '—'}**): ` + m.sups.map(s => `${s.sup} [**id_sup ${s.id_sup ?? '—'}** · id_sup_cv ${s.id_sup_cv.length ? s.id_sup_cv.join('/') : '—'}${s.id_sup_cv.length && !s.id_sup_cv.includes(s.id_sup) ? ' ≠' : ''}] ${s.ini.slice(5)}→${s.fin.slice(5)}`).join(' | ')));
 
     // supervisor con más de una zona / zona con más de un supervisor (según tg)
     const supZ = new Map(), zSup = new Map();
@@ -245,13 +245,15 @@
       // con 1 cobertura: más días y luego más cercano a fin de mes.
       // con doble cobertura: primero los promotores activos el último día del mes, luego la misma regla.
       const lastDay = r => (slots > 1 && r.dni && act.has(r.dni) && r.fin === fecha) ? 1 : 0;
-      const s = [...g].sort((a, b) => lastDay(b) - lastDay(a) || b.dias - a.dias || b.fd - a.fd || b.tg - a.tg);
+      // si hay promotores con target 0 y otros con target > 0, siempre ganan los de target > 0
+      const conTg = r => (r.tg > 0 ? 1 : 0);
+      const s = [...g].sort((a, b) => conTg(b) - conTg(a) || lastDay(b) - lastDay(a) || b.dias - a.dias || b.fd - a.fd || b.tg - a.tg);
       const chosen = new Set(), used = new Set();
       for (const r of s) { if (chosen.size >= slots) break; const id = r.dni || 'fila' + r.i; if (used.has(id)) continue; used.add(id); chosen.add(r); }
       const multiSlot = slots > 1;
       g.forEach((r, j) => {
         let use = chosen.has(r), why = '';
-        if (!use) why = 'Descartada: ' + (r.dni && [...chosen].some(c => c.dni === r.dni) ? 'mismo promotor ya contado en la ruta' : 'otro promotor estuvo más días o más cerca de fin de mes');
+        if (!use) why = 'Descartada: ' + (r.dni && [...chosen].some(c => c.dni === r.dni) ? 'mismo promotor ya contado en la ruta' : r.tg === 0 && [...chosen].some(c => c.tg > 0) ? 'tiene target 0 y otro promotor de la ruta sí tiene target' : 'otro promotor estuvo más días o más cerca de fin de mes');
         if (use && !r.dni && !p.openInc) { use = false; why = 'Ruta sin promotor excluida'; }
         let half = false, val = 0;
         if (use) {
@@ -328,6 +330,6 @@
   const promoterSQL = (R, header) => toSQL(R.proSQL, o => `(${sqlStr(R.fecha)},${sqlNum(o.id_ur)},${sqlNum(o.id_vv)},${sqlNum(o.id_ty)},${sqlNum(o.id_ps)},${sqlNum(o.id_lv)},${sqlNum(o.tg)})`, header);
   const supervisorSQL = (R, header) => toSQL(R.supSQL, o => `(${sqlStr(R.fecha)},${sqlNum(o.id_sup)},${sqlNum(o.id_zn)},${sqlNum(o.id_vv)},${sqlStr(o.acc)},${sqlNum(o.tg)},${sqlNum(o.id_lv)})`, header);
 
-  const api = { VERSION: '2026-12-18f', DEFAULTS, load, compute, promoterSQL, supervisorSQL, toISO, dni8 };
+  const api = { VERSION: '2026-12-18g', DEFAULTS, load, compute, promoterSQL, supervisorSQL, toISO, dni8 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TargetCalc = api;
 })(typeof self !== 'undefined' ? self : this);

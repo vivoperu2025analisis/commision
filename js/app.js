@@ -1,6 +1,6 @@
 /* Interfaz: lee el Excel, llama a TargetCalc y pinta tablas, alertas y SQL. */
 {
-window.TARGET_APP_VERSION = '2026-12-18f';
+window.TARGET_APP_VERSION = '2026-12-18g';
 const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = v => (Math.round(v * 100) / 100).toLocaleString('es-PE');
@@ -44,7 +44,7 @@ function render() {
   $('nAl').textContent = R.alerts.length; $('tabAl').classList.toggle('hot', nRed > 0);
   const order = a => a.tipo.startsWith('Promotor con') ? 0 : a.nivel === 'info' ? 2 : 1;
   $('alerts').innerHTML = R.alerts.length ? [...R.alerts].sort((a, b) => order(a) - order(b)).map(a =>
-    `<details class="al${a.nivel === 'info' ? ' info' : ''}" ${order(a) === 0 ? 'open' : ''}><summary>${esc(a.tipo)} <span>(${a.filas.length}) · ${esc(a.detalle)}</span></summary><ul>${a.filas.map(f => `<li>${esc(f)}</li>`).join('')}</ul></details>`).join('')
+    `<details class="al${a.nivel === 'info' ? ' info' : ''}" ${order(a) === 0 ? 'open' : ''}><summary>${esc(a.tipo)} <span>(${a.filas.length}) · ${esc(a.detalle)}</span></summary><ul>${a.filas.map(f => `<li>${esc(f).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</li>`).join('')}</ul></details>`).join('')
     : '<p class="ok-msg">Sin alertas.</p>';
 
   // barras + tabla supervisores
