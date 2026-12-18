@@ -6,7 +6,7 @@ Una página web estática que lee el Excel mensual de target, aplica las reglas 
 
 1. Abre `index.html`. Puedes publicarlo en GitHub Pages o servirlo en local con `python -m http.server`.
 2. Pulsa **Subir Excel** y elige el archivo con las pestañas `tg`, `m_pos`, `super`, `cv_first` y `h_cv`.
-3. Revisa las **Alertas**: en rojo lo que conviene corregir, en gris lo informativo.
+3. Navega por las pestañas **Supervisores**, **Promotores** (con filtro de días trabajados), **Detalle por ruta**, **Alertas** y **SQL**.
 4. Copia o descarga el SQL de promotores y el de supervisores.
 
 ## Pestañas y llaves
@@ -33,14 +33,17 @@ El DNI se trata siempre como texto de 8 dígitos, completando con ceros a la izq
    - si empatan, el más cercano a fin de mes;
    - si sigue el empate, el de mayor target.
 3. **Con doble cobertura:** primero cuentan los activos el último día del mes; después se aplica la misma regla.
-4. Si el promotor elegido estuvo menos de 16 días (según las fechas de `tg`), su target se multiplica por 0.5. Los dos valores se pueden cambiar.
+4. Si el promotor elegido estuvo menos de 16 días (según las fechas de `tg`), su target se multiplica por 0.5 y se redondea a entero. Por defecto se redondea siempre al entero de arriba (12.5 → 13, 0.5 → 1); también puede ser normal o hacia abajo. Los tres valores se pueden cambiar.
+6. El target siempre sale de `Target final` de `tg`, también para los POS que no están en `cv_first`. `h_cv` no se usa para el target.
 5. Por defecto, las rutas sin promotor (OPEN / SUPERVISOR) suman al supervisor sin la regla de días. Las dos cosas se pueden cambiar.
 
 Días = `FECHA_FIN − FECHA_INICIO + 1` (de `tg`).
 
 ## Alertas
 
-- Promotor con más de un supervisor en el mes
+- Promotor con más de un supervisor en el mes (supervisores en orden de fechas)
+- Supervisor con más de una zona, o zona con más de un supervisor (en `tg`)
+- `cv_first` con Account_vv que no cruza; se intenta con Account_int y luego con el nombre del POS
 - Más cobertura que el plan inicial (más promotores activos a fin de mes que en `cv_first`)
 - POS que no está en `cv_first` (se toma cobertura 1)
 - Supervisor distinto entre `tg` y `h_cv` (gana `tg`)
