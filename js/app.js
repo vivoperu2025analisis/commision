@@ -1,11 +1,11 @@
 /* Interfaz: lee el Excel, llama a TargetCalc y pinta tablas, alertas y SQL. */
 {
-window.TARGET_APP_VERSION = '2026-12-18g';
+window.TARGET_APP_VERSION = '2026-12-18i';
 const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = v => (Math.round(v * 100) / 100).toLocaleString('es-PE');
 const C = window.TargetCalc;
-const DEF = { minD: 16, fac: 0.5, round: 'ceil', openHalf: false, openInc: true };
+const DEF = { minD: 16, cmp: 'le', fac: 0.5, round: 'ceil', openHalf: false, openInc: true };
 const LSX = 'target-calc-excluir';
 try { const v = localStorage.getItem(LSX); if (v) $('exc').value = v; } catch {}
 let BOOK = null, R = null, selSup = '', limP = 60, limD = 80, autoFecha = '';
@@ -13,7 +13,7 @@ let BOOK = null, R = null, selSup = '', limP = 60, limD = 80, autoFecha = '';
 
 function params() {
   return {
-    minD: +$('minD').value || 16, fac: +$('fac').value, round: $('round').value,
+    minD: +$('minD').value || 16, cmp: $('cmp').value, fac: +$('fac').value, round: $('round').value,
     openHalf: $('openHalf').checked, openInc: $('openInc').checked, fecha: $('fecha').value || '',
     exclude: $('exc').value.split(/\n+/)
   };
@@ -23,6 +23,7 @@ function run() {
   if (!BOOK) return;
   try { R = C.compute(BOOK, params()); } catch (e) { $('lead').textContent = 'Error en el cálculo: ' + e.message; return; }
   if (!$('fecha').value) { autoFecha = R.fecha; $('fecha').value = R.fecha; }
+  const nD = R.p.minD; $('cmp').options[0].text = `${nD} días o menos (≤)`; $('cmp').options[1].text = `menos de ${nD} días (<)`;
   render();
 }
 
@@ -36,7 +37,7 @@ function render() {
   const totP = R.proSQL.reduce((s, o) => s + o.tg, 0), totS = R.sups.reduce((s, o) => s + o.fin, 0);
   const desc = R.sups.reduce((s, o) => s + o.base - o.fin, 0), reps = R.sups.reduce((s, o) => s + o.rep, 0), halves = R.sups.reduce((s, o) => s + o.half, 0);
   $('lead').textContent = `${R.rows.length} filas en tg · ${R.proms.length} promotores con DNI válido · ${R.sups.length} supervisores · fecha de carga ${R.fecha}. Cambia las reglas y todo se recalcula al instante.`;
-  $('kpis').innerHTML = [[fmt(totP), 'Target promotores'], [fmt(totS), 'Target supervisores'], [fmt(desc), 'Descontado por < ' + R.p.minD + ' días', 1], [R.sups.reduce((s, o) => s + o.dbl, 0), 'Rutas con doble cobertura'], [R.multi.length, 'Promotores con 2+ supervisores', R.multi.length], [R.alerts.length, 'Alertas', R.alerts.length]]
+  $('kpis').innerHTML = [[fmt(totP), 'Target promotores'], [fmt(totS), 'Target supervisores'], [fmt(desc), 'Descontado por ' + R.signo + ' ' + R.p.minD + ' días', 1], [R.sups.reduce((s, o) => s + o.dbl, 0), 'Rutas con doble cobertura'], [R.multi.length, 'Promotores con 2+ supervisores', R.multi.length], [R.alerts.length, 'Alertas', R.alerts.length]]
     .map(([v, l, a]) => `<div class="kpi${a ? ' alert' : ''}"><b>${v}</b><span>${esc(l)}</span></div>`).join('');
 
   // alertas
@@ -51,7 +52,7 @@ function render() {
   const mx = Math.max(1, ...S.map(o => o.base));
   $('bars').innerHTML = S.map(o => `<div class="br${selSup === o.sup ? ' on' : ''}" data-s="${esc(o.sup)}" title="${esc(o.sup)}: base ${fmt(o.base)}, final ${fmt(o.fin)}"><span>${esc(o.sup)}</span><span class="tr"><s style="width:${o.base / mx * 100}%"></s><i style="width:${o.fin / mx * 100}%"></i></span><b>${fmt(o.fin)}</b></div>`).join('');
   const sum = k => S.reduce((s, o) => s + o[k], 0);
-  $('tSup').innerHTML = `<thead><tr><th>Supervisor</th><th>Zona</th><th class="n">Rutas</th><th class="n">Repetidas</th><th class="n">Doble cob.</th><th class="n">Excluidas</th><th class="n" title="Rutas cuyo promotor estuvo menos de los días mínimos; su target se multiplicó por el factor">Rutas ×${R.p.fac} (&lt; ${R.p.minD} días)</th><th class="n">Target base</th><th class="n">Target final</th></tr></thead><tbody>` +
+  $('tSup').innerHTML = `<thead><tr><th>Supervisor</th><th>Zona</th><th class="n">Rutas</th><th class="n">Repetidas</th><th class="n">Doble cob.</th><th class="n">Excluidas</th><th class="n" title="Rutas cuyo promotor estuvo menos de los días mínimos; su target se multiplicó por el factor">Rutas ×${R.p.fac} (${R.signo === '<' ? '&lt;' : '≤'} ${R.p.minD} días)</th><th class="n">Target base</th><th class="n">Target final</th></tr></thead><tbody>` +
     S.map(o => `<tr><td>${esc(o.sup)}</td><td>${esc(o.zone)}</td><td class="n">${o.rutas}</td><td class="n">${o.rep}</td><td class="n">${o.dbl}</td><td class="n">${o.exc || 0}</td><td class="n">${o.half}</td><td class="n">${fmt(o.base)}</td><td class="n"><b>${fmt(o.fin)}</b></td></tr>`).join('') +
     `<tr><td><b>Total</b></td><td></td><td class="n">${sum('rutas')}</td><td class="n">${sum('rep')}</td><td class="n">${sum('dbl')}</td><td class="n">${sum('exc')}</td><td class="n">${sum('half')}</td><td class="n">${fmt(sum('base'))}</td><td class="n"><b>${fmt(sum('fin'))}</b></td></tr></tbody>`;
 
@@ -60,8 +61,8 @@ function render() {
   const dMin = $('dMin').value === '' ? -1 : +$('dMin').value, dMax = $('dMax').value === '' ? 99 : +$('dMax').value;
   const P = R.proms.filter(o => o.sups.some(s => inView(s) && zOk(zoneOfSup.get(s))) && o.diasT >= dMin && o.diasT <= dMax && m(o.prom, o.dni, o.id_ur, ...o.sups));
   $('pCount').textContent = `${P.length} promotores · target ${fmt(P.reduce((s, o) => s + o.tg, 0))}`;
-  $('tPro').innerHTML = `<thead><tr><th>Promotor</th><th>DNI</th><th>id_ur</th><th>id_ty</th><th>Último día h_cv</th><th>Supervisor</th><th class="n">Rutas</th><th class="n">Días trabajados</th><th class="n">Target</th></tr></thead><tbody>` +
-    P.slice(0, limP).map(o => `<tr><td>${esc(o.prom)}${o.multi ? ' <span class="tag half">2+ supervisores</span>' : ''}</td><td>${esc(o.dni)}</td><td>${esc(o.id_ur)}</td><td>${esc(o.id_ty)}</td><td>${esc(o.hFecha)}</td><td>${esc(o.sups.join(', '))}</td><td class="n">${o.rutas}</td><td class="n">${o.diasT}</td><td class="n"><b>${fmt(o.tg)}</b></td></tr>`).join('') + '</tbody>';
+  $('tPro').innerHTML = `<thead><tr><th>Promotor</th><th>DNI</th><th>id_ur</th><th>id_ty</th><th>Último día h_cv</th><th>Supervisor</th><th class="n">Rutas</th><th class="n">Días en cobertura</th><th class="n">Target</th></tr></thead><tbody>` +
+    P.slice(0, limP).map(o => `<tr><td>${esc(o.prom)}${o.multi ? ' <span class="tag half">2+ supervisores</span>' : ''}</td><td>${esc(o.dni)}</td><td>${esc(o.id_ur)}</td><td>${esc(o.id_ty)}</td><td>${esc(o.hFecha)}</td><td>${esc(o.sups.join(', '))}</td><td class="n">${o.rutas}</td><td class="n" title="${esc((o.cobIni || '') + ' → ' + (o.cobFin || ''))}">${o.diasT}</td><td class="n"><b>${fmt(o.tg)}</b></td></tr>`).join('') + '</tbody>';
   $('moreP').hidden = P.length <= limP; $('moreP').textContent = `Ver más (${P.length - limP} restantes)`;
 
   // SQL (siempre completo, no depende de los filtros de vista)
@@ -109,7 +110,7 @@ function download(text, name, btn) {
   catch { flash(btn, 'Usa Copiar SQL', 'Descargar .sql'); }
 }
 $('cpSup').onclick = e => copyText(tsv([['Supervisor', 'Zona', 'Rutas', 'Repetidas', 'Doble cobertura', 'Excluidas', 'Rutas con factor (< dias minimos)', 'Target base', 'Target final'], ...render.S.map(o => [o.sup, o.zone, o.rutas, o.rep, o.dbl, o.exc, o.half, o.base, o.fin])]), e.target, 'Copiar tabla');
-$('cpPro').onclick = e => copyText(tsv([['Promotor', 'DNI', 'id_ur', 'id_ty', 'Ultimo dia h_cv', 'Supervisor', 'Rutas', 'Dias trabajados', 'Target', '2+ supervisores'], ...render.P.map(o => [o.prom, o.dni, o.id_ur, o.id_ty, o.hFecha, o.sups.join(', '), o.rutas, o.diasT, o.tg, o.multi ? 'Sí' : ''])]), e.target, 'Copiar tabla');
+$('cpPro').onclick = e => copyText(tsv([['Promotor', 'DNI', 'id_ur', 'id_ty', 'Ultimo dia h_cv', 'Supervisor', 'Rutas', 'Dias en cobertura', 'Desde', 'Hasta', 'Target', '2+ supervisores'], ...render.P.map(o => [o.prom, o.dni, o.id_ur, o.id_ty, o.hFecha, o.sups.join(', '), o.rutas, o.diasT, o.cobIni, o.cobFin, o.tg, o.multi ? 'Sí' : ''])]), e.target, 'Copiar tabla');
 $('cpDet').onclick = e => copyText(tsv([['Supervisor', 'POS', 'id_vv', 'Promotor', 'DNI', 'Inicio', 'Fin', 'Dias', 'Target', 'Target sup', 'Cuenta', 'Motivo'], ...render.D.map(d => [d.sup, d.pos, d.id_vv, d.prom, d.dni, d.ini, d.fin, d.dias, d.tg, d.use ? d.val : '', d.use ? 'Sí' : 'No', d.why])]), e.target, 'Copiar tabla');
 $('cpSqlP').onclick = e => copyText($('sqlP').textContent, e.target, 'Copiar SQL');
 $('cpSqlS').onclick = e => copyText($('sqlS').textContent, e.target, 'Copiar SQL');
@@ -120,7 +121,7 @@ $('moreD').onclick = () => { limD += 300; render(); };
 $('bars').onclick = e => { const b = e.target.closest('.br'); if (!b) return; selSup = selSup === b.dataset.s ? '' : b.dataset.s; limD = 80; render(); };
 
 // eventos
-['minD', 'fac', 'round', 'openHalf', 'openInc', 'fecha'].forEach(id => $(id).addEventListener('change', run));
+['minD', 'cmp', 'fac', 'round', 'openHalf', 'openInc', 'fecha'].forEach(id => $(id).addEventListener('change', run));
 ['zone', 'sup', 'onlyRep'].forEach(id => $(id).addEventListener('change', () => { limP = 60; limD = 80; R && render(); }));
 ['q', 'hP', 'hS', 'dMin', 'dMax'].forEach(id => $(id).addEventListener('input', () => { limP = 60; limD = 80; R && render(); }));
 $('reset').onclick = () => { for (const [k, v] of Object.entries(DEF)) { const el = $(k); if (el.type === 'checkbox') el.checked = v; else el.value = v; } $('fecha').value = ''; run(); };

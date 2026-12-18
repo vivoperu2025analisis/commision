@@ -18,7 +18,8 @@
   'use strict';
 
   const DEFAULTS = {
-    minD: 16,          // días mínimos del promotor (según fechas de tg)
+    minD: 16,          // días del promotor en la cobertura (según fechas de tg)
+    cmp: 'le',         // se aplica el factor si los días son 'le' (≤ minD) o 'lt' (< minD)
     fac: 0.5,          // factor si no llega a los días mínimos
     round: 'ceil',     // el target no puede ser decimal: 'ceil' (siempre al entero de arriba), 'round' (normal), 'floor' (abajo)
     openHalf: false,   // aplicar regla de días a rutas sin promotor
@@ -139,6 +140,15 @@
     });
     if (!rows.length) throw new Error('La pestaña tg no tiene filas');
     const fecha = p.fecha || rows.reduce((m, r) => (r.fin && r.fin > m ? r.fin : m), '');
+
+    // Días del promotor en la cobertura = de su primera fecha de inicio a su última fecha fin en tg (todo el mes,
+    // sin importar en cuántos POS estuvo ni cuántos días en cada uno). Ej.: entró el 01 y su último día fue el 21 → 21 días.
+    const ten = new Map();
+    for (const r of rows) if (r.dni && r.ini && r.fin) { const t = ten.get(r.dni); if (!t) ten.set(r.dni, { ini: r.ini, fin: r.fin }); else { if (r.ini < t.ini) t.ini = r.ini; if (r.fin > t.fin) t.fin = r.fin; } }
+    ten.forEach(t => { t.dias = dayN(t.fin) - dayN(t.ini) + 1; });
+    for (const r of rows) { const t = r.dni && ten.get(r.dni); r.diasCob = t ? t.dias : r.dias; r.cobIni = t ? t.ini : r.ini; r.cobFin = t ? t.fin : r.fin; }
+    const corto = d => p.cmp === 'lt' ? d < p.minD : d <= p.minD;
+    const signo = p.cmp === 'lt' ? '<' : '≤';
     if (badDni.length) warn('DNI que no tiene 8 dígitos', 'El DNI se trata como texto de 8 dígitos. Estos no cumplen el formato.', badDni);
 
     // zona -> id_zn: mayoría de id_zn en h_cv para los POS de cada zona de tg
@@ -240,11 +250,13 @@
       const cap = cap0 || 1;
       if (!cap0) noPlan.push(`${g[0].pos} (${g[0].sup})`);
       const act = new Set(g.filter(r => r.fin === fecha && r.dni).map(r => r.dni)); // promotores distintos al último día
-      const slots = Math.min(cap, Math.max(1, act.size));
+      // los cupos OPEN / SUPERVISOR (sin DNI) activos al último día también ocupan una cobertura del plan
+      const vac = g.filter(r => r.fin === fecha && !r.dni).length;
+      const slots = Math.min(cap, Math.max(1, act.size + vac));
       if (act.size > cap) sobre.push(`${g[0].pos} (${g[0].sup}): ${act.size} activos al ${fecha}, plan ${cap}`);
       // con 1 cobertura: más días y luego más cercano a fin de mes.
-      // con doble cobertura: primero los promotores activos el último día del mes, luego la misma regla.
-      const lastDay = r => (slots > 1 && r.dni && act.has(r.dni) && r.fin === fecha) ? 1 : 0;
+      // con doble cobertura: primero los activos el último día del mes (promotores o cupos OPEN), luego la misma regla.
+      const lastDay = r => (slots > 1 && r.fin === fecha) ? 1 : 0;
       // si hay promotores con target 0 y otros con target > 0, siempre ganan los de target > 0
       const conTg = r => (r.tg > 0 ? 1 : 0);
       const s = [...g].sort((a, b) => conTg(b) - conTg(a) || lastDay(b) - lastDay(a) || b.dias - a.dias || b.fd - a.fd || b.tg - a.tg);
@@ -257,9 +269,9 @@
         if (use && !r.dni && !p.openInc) { use = false; why = 'Ruta sin promotor excluida'; }
         let half = false, val = 0;
         if (use) {
-          half = r.dias < p.minD && (!!r.dni || p.openHalf);
+          half = corto(r.diasCob) && (!!r.dni || p.openHalf);
           val = half ? R0(r.tg * p.fac) : r.tg;
-          why = (multiSlot ? `Doble cobertura (${slots} de plan ${cap})` : g.length > 1 ? 'Elegida en ruta repetida' : 'Ruta única') + (half ? ` · ${r.dias} días < ${p.minD}: ${r.tg} × ${p.fac} = ${val}` : '');
+          why = (multiSlot ? `Doble cobertura (${slots} de plan ${cap})` : g.length > 1 ? 'Elegida en ruta repetida' : 'Ruta única') + (half ? ` · ${r.diasCob} días en la cobertura (${r.cobIni.slice(5)}→${r.cobFin.slice(5)}) ${signo} ${p.minD}: ${r.tg} × ${p.fac} = ${val}` : '');
         }
         det.push(Object.assign({}, r, { grp: k, first: j === 0, n: g.length, rep: g.length > slots, slots, cap, act: act.size, dbl: multiSlot, use, half, val, why }));
       });
@@ -307,14 +319,12 @@
     if (noCv.length) warn('DNI sin datos en h_cv', 'No se encontró el DNI en h_cv; esas filas no salen en el SQL de promotores.', noCv.map(r => `${r.prom} (${r.dni}) · ${r.pos}`));
     const proSQL = [...PQ.values()].map(o => Object.assign(o, { sup: [...o.sup] })).sort((a, b) => a.id_ur - b.id_ur || (a.id_vv ?? 0) - (b.id_vv ?? 0));
 
-    // días trabajados del promotor en el mes = días distintos cubiertos por sus filas de tg
-    const daysW = new Map();
-    for (const r of rows) if (r.dni && r.ini && r.fin) { const set = daysW.get(r.dni) || new Set(); for (let d = dayN(r.ini); d <= dayN(r.fin); d++) set.add(d); daysW.set(r.dni, set); }
+    // días del promotor en la cobertura (ver 'ten' arriba)
     const P = new Map();
     for (const o of proSQL) { let q = P.get(o.dni); if (!q) P.set(o.dni, q = { dni: o.dni, prom: o.prom, id_ur: o.id_ur, id_ty: o.id_ty, hFecha: o.hFecha, sups: new Set(), rutas: 0, dias: 0, tg: 0 }); o.sup.forEach(s => q.sups.add(s)); q.rutas++; q.dias = Math.max(q.dias, o.dias); q.tg += o.tg; }
-    const proms = [...P.values()].map(q => Object.assign(q, { sups: bySupD.get(q.dni) ? [...bySupD.get(q.dni).sups.entries()].sort((x, y) => x[1].ini.localeCompare(y[1].ini)).map(x => x[0]) : [...q.sups], multi: q.sups.size > 1, diasT: daysW.get(q.dni)?.size || 0 })).sort((a, b) => b.tg - a.tg);
+    const proms = [...P.values()].map(q => Object.assign(q, { sups: bySupD.get(q.dni) ? [...bySupD.get(q.dni).sups.entries()].sort((x, y) => x[1].ini.localeCompare(y[1].ini)).map(x => x[0]) : [...q.sups], multi: q.sups.size > 1, diasT: ten.get(q.dni)?.dias || 0, cobIni: ten.get(q.dni)?.ini, cobFin: ten.get(q.dni)?.fin })).sort((a, b) => b.tg - a.tg);
 
-    return { p, fecha, rows, det, sups, proms, supSQL, proSQL, multi, alerts, zoneMap };
+    return { p, fecha, signo, rows, det, sups, proms, supSQL, proSQL, multi, alerts, zoneMap };
   }
 
   const sqlNum = v => (v === null || v === undefined || Number.isNaN(v)) ? 'NULL' : String(Math.round(v * 10000) / 10000);
@@ -330,6 +340,6 @@
   const promoterSQL = (R, header) => toSQL(R.proSQL, o => `(${sqlStr(R.fecha)},${sqlNum(o.id_ur)},${sqlNum(o.id_vv)},${sqlNum(o.id_ty)},${sqlNum(o.id_ps)},${sqlNum(o.id_lv)},${sqlNum(o.tg)})`, header);
   const supervisorSQL = (R, header) => toSQL(R.supSQL, o => `(${sqlStr(R.fecha)},${sqlNum(o.id_sup)},${sqlNum(o.id_zn)},${sqlNum(o.id_vv)},${sqlStr(o.acc)},${sqlNum(o.tg)},${sqlNum(o.id_lv)})`, header);
 
-  const api = { VERSION: '2026-12-18g', DEFAULTS, load, compute, promoterSQL, supervisorSQL, toISO, dni8 };
+  const api = { VERSION: '2026-12-18i', DEFAULTS, load, compute, promoterSQL, supervisorSQL, toISO, dni8 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TargetCalc = api;
 })(typeof self !== 'undefined' ? self : this);
