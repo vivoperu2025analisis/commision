@@ -5,13 +5,16 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmt = v => (Math.round(v * 100) / 100).toLocaleString('es-PE');
 const C = window.TargetCalc;
 const DEF = { minD: 16, fac: 0.5, round: 'ceil', openHalf: false, openInc: true };
+const LSX = 'target-calc-excluir';
+try { const v = localStorage.getItem(LSX); if (v) $('exc').value = v; } catch {}
 let BOOK = null, R = null, selSup = '', limP = 60, limD = 80, autoFecha = '';
 
 
 function params() {
   return {
     minD: +$('minD').value || 16, fac: +$('fac').value, round: $('round').value,
-    openHalf: $('openHalf').checked, openInc: $('openInc').checked, fecha: $('fecha').value || ''
+    openHalf: $('openHalf').checked, openInc: $('openInc').checked, fecha: $('fecha').value || '',
+    exclude: $('exc').value.split(/\n+/)
   };
 }
 
@@ -47,9 +50,9 @@ function render() {
   const mx = Math.max(1, ...S.map(o => o.base));
   $('bars').innerHTML = S.map(o => `<div class="br${selSup === o.sup ? ' on' : ''}" data-s="${esc(o.sup)}" title="${esc(o.sup)}: base ${fmt(o.base)}, final ${fmt(o.fin)}"><span>${esc(o.sup)}</span><span class="tr"><s style="width:${o.base / mx * 100}%"></s><i style="width:${o.fin / mx * 100}%"></i></span><b>${fmt(o.fin)}</b></div>`).join('');
   const sum = k => S.reduce((s, o) => s + o[k], 0);
-  $('tSup').innerHTML = `<thead><tr><th>Supervisor</th><th>Zona</th><th class="n">Rutas</th><th class="n">Repetidas</th><th class="n">Doble cob.</th><th class="n" title="Rutas cuyo promotor estuvo menos de los días mínimos; su target se multiplicó por el factor">Rutas ×${R.p.fac} (&lt; ${R.p.minD} días)</th><th class="n">Target base</th><th class="n">Target final</th></tr></thead><tbody>` +
-    S.map(o => `<tr><td>${esc(o.sup)}</td><td>${esc(o.zone)}</td><td class="n">${o.rutas}</td><td class="n">${o.rep}</td><td class="n">${o.dbl}</td><td class="n">${o.half}</td><td class="n">${fmt(o.base)}</td><td class="n"><b>${fmt(o.fin)}</b></td></tr>`).join('') +
-    `<tr><td><b>Total</b></td><td></td><td class="n">${sum('rutas')}</td><td class="n">${sum('rep')}</td><td class="n">${sum('dbl')}</td><td class="n">${sum('half')}</td><td class="n">${fmt(sum('base'))}</td><td class="n"><b>${fmt(sum('fin'))}</b></td></tr></tbody>`;
+  $('tSup').innerHTML = `<thead><tr><th>Supervisor</th><th>Zona</th><th class="n">Rutas</th><th class="n">Repetidas</th><th class="n">Doble cob.</th><th class="n">Excluidas</th><th class="n" title="Rutas cuyo promotor estuvo menos de los días mínimos; su target se multiplicó por el factor">Rutas ×${R.p.fac} (&lt; ${R.p.minD} días)</th><th class="n">Target base</th><th class="n">Target final</th></tr></thead><tbody>` +
+    S.map(o => `<tr><td>${esc(o.sup)}</td><td>${esc(o.zone)}</td><td class="n">${o.rutas}</td><td class="n">${o.rep}</td><td class="n">${o.dbl}</td><td class="n">${o.exc || 0}</td><td class="n">${o.half}</td><td class="n">${fmt(o.base)}</td><td class="n"><b>${fmt(o.fin)}</b></td></tr>`).join('') +
+    `<tr><td><b>Total</b></td><td></td><td class="n">${sum('rutas')}</td><td class="n">${sum('rep')}</td><td class="n">${sum('dbl')}</td><td class="n">${sum('exc')}</td><td class="n">${sum('half')}</td><td class="n">${fmt(sum('base'))}</td><td class="n"><b>${fmt(sum('fin'))}</b></td></tr></tbody>`;
 
   // promotores
   const zoneOfSup = new Map(R.sups.map(o => [o.sup, o.zone]));
@@ -68,11 +71,21 @@ function render() {
   // detalle
   const D = R.det.filter(d => (!selSup || d.sup === selSup) && inView(d.sup) && zOk(d.zone) && (!$('onlyRep').checked || d.n > 1) && m(d.prom, d.dni, d.pos, d.pos_vv, d.id_vv, d.sup));
   $('tDet').innerHTML = `<thead><tr><th>Supervisor</th><th>POS</th><th>id_vv</th><th>Promotor</th><th>DNI</th><th>Inicio</th><th>Fin</th><th class="n">Días</th><th class="n">Target</th><th class="n">Target sup.</th><th>Decisión</th></tr></thead><tbody>` +
-    D.slice(0, limD).map(d => `<tr class="${d.first && d.n > 1 ? 'grp' : ''}"><td>${esc(d.sup)}</td><td>${esc(d.pos)}${d.n > 1 || d.dbl ? ` <span class="tag${d.dbl ? ' dbl' : ''}">${d.dbl ? 'plan ' + d.cap + ' · ' : ''}×${d.n}</span>` : ''}</td><td>${esc(d.id_vv ?? '—')}</td><td>${esc(d.prom || d.cov)}</td><td>${esc(d.dni || '—')}</td><td>${esc(d.ini)}</td><td>${esc(d.fin)}</td><td class="n">${d.dias}</td><td class="n">${fmt(d.tg)}</td><td class="n">${d.use ? '<b>' + fmt(d.val) + '</b>' : '—'}</td><td><span class="tag ${d.use ? (d.half ? 'half' : 'ok') : 'no'}">${d.use ? (d.half ? 'Cuenta ×' + R.p.fac : 'Cuenta') : 'No cuenta'}</span> <small>${esc(d.why)}</small></td></tr>`).join('') + '</tbody>';
+    D.slice(0, limD).map(d => `<tr class="${d.first && d.n > 1 ? 'grp' : ''}"><td>${esc(d.sup)}</td><td>${esc(d.pos)}${d.n > 1 || d.dbl ? ` <span class="tag${d.dbl ? ' dbl' : ''}">${d.dbl ? 'plan ' + d.cap + ' · ' : ''}×${d.n}</span>` : ''}</td><td>${esc(d.id_vv ?? '—')}</td><td>${esc(d.prom || d.cov)}</td><td>${esc(d.dni || '—')}</td><td>${esc(d.ini)}</td><td>${esc(d.fin)}</td><td class="n">${d.dias}</td><td class="n">${fmt(d.tg)}</td><td class="n">${d.use ? '<b>' + fmt(d.val) + '</b>' : '—'}</td><td><span class="tag ${d.excl ? 'ex' : d.use ? (d.half ? 'half' : 'ok') : 'no'}">${d.excl ? 'Excluida' : d.use ? (d.half ? 'Cuenta ×' + R.p.fac : 'Cuenta') : 'No cuenta'}</span> <small>${esc(d.why)}</small>${d.first ? xBtn(d) : ''}</td></tr>`).join('') + '</tbody>';
   $('clrSup').hidden = !selSup; $('clrSup').textContent = 'Quitar filtro: ' + selSup;
   $('moreD').hidden = D.length <= limD; $('moreD').textContent = `Ver más (${D.length - limD} restantes)`;
   render.D = D; render.P = P; render.S = S;
 }
+
+// botón Excluir / Incluir por ruta (escribe "Supervisor | POS" en la caja de exclusiones)
+const exKey = d => `${d.sup} | ${d.pos}`;
+const exLines = () => $('exc').value.split(/\n+/).map(x => x.trim()).filter(Boolean);
+function xBtn(d) {
+  const k = exKey(d), inBox = exLines().some(l => l.toLowerCase() === k.toLowerCase());
+  if (d.excl && !inBox) return '';            // excluida desde la pestaña del Excel o por otra línea
+  return ` <button type="button" class="xb" data-x="${esc(k)}">${inBox ? 'Volver a incluir' : 'Excluir'}</button>`;
+}
+function saveExc() { try { localStorage.setItem(LSX, $('exc').value); } catch {} }
 
 function fillSel() {
   const rows = R ? R.rows : [];
@@ -94,7 +107,7 @@ function download(text, name, btn) {
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   catch { flash(btn, 'Usa Copiar SQL', 'Descargar .sql'); }
 }
-$('cpSup').onclick = e => copyText(tsv([['Supervisor', 'Zona', 'Rutas', 'Repetidas', 'Doble cobertura', 'Rutas con factor (< dias minimos)', 'Target base', 'Target final'], ...render.S.map(o => [o.sup, o.zone, o.rutas, o.rep, o.dbl, o.half, o.base, o.fin])]), e.target, 'Copiar tabla');
+$('cpSup').onclick = e => copyText(tsv([['Supervisor', 'Zona', 'Rutas', 'Repetidas', 'Doble cobertura', 'Excluidas', 'Rutas con factor (< dias minimos)', 'Target base', 'Target final'], ...render.S.map(o => [o.sup, o.zone, o.rutas, o.rep, o.dbl, o.exc, o.half, o.base, o.fin])]), e.target, 'Copiar tabla');
 $('cpPro').onclick = e => copyText(tsv([['Promotor', 'DNI', 'id_ur', 'id_ty', 'Ultimo dia h_cv', 'Supervisor', 'Rutas', 'Dias trabajados', 'Target', '2+ supervisores'], ...render.P.map(o => [o.prom, o.dni, o.id_ur, o.id_ty, o.hFecha, o.sups.join(', '), o.rutas, o.diasT, o.tg, o.multi ? 'Sí' : ''])]), e.target, 'Copiar tabla');
 $('cpDet').onclick = e => copyText(tsv([['Supervisor', 'POS', 'id_vv', 'Promotor', 'DNI', 'Inicio', 'Fin', 'Dias', 'Target', 'Target sup', 'Cuenta', 'Motivo'], ...render.D.map(d => [d.sup, d.pos, d.id_vv, d.prom, d.dni, d.ini, d.fin, d.dias, d.tg, d.use ? d.val : '', d.use ? 'Sí' : 'No', d.why])]), e.target, 'Copiar tabla');
 $('cpSqlP').onclick = e => copyText($('sqlP').textContent, e.target, 'Copiar SQL');
@@ -111,6 +124,13 @@ $('bars').onclick = e => { const b = e.target.closest('.br'); if (!b) return; se
 ['q', 'hP', 'hS', 'dMin', 'dMax'].forEach(id => $(id).addEventListener('input', () => { limP = 60; limD = 80; R && render(); }));
 $('reset').onclick = () => { for (const [k, v] of Object.entries(DEF)) { const el = $(k); if (el.type === 'checkbox') el.checked = v; else el.value = v; } $('fecha').value = ''; run(); };
 
+$('tDet').addEventListener('click', e => {
+  const b = e.target.closest('[data-x]'); if (!b) return;
+  const k = b.dataset.x, L = exLines(), i = L.findIndex(l => l.toLowerCase() === k.toLowerCase());
+  if (i >= 0) L.splice(i, 1); else L.push(k);
+  $('exc').value = L.join('\n'); saveExc(); run();
+});
+let tEx; $('exc').addEventListener('input', () => { clearTimeout(tEx); tEx = setTimeout(() => { saveExc(); run(); }, 500); });
 $('clrSup').onclick = () => { selSup = ''; render(); };
 
 // filtro rápido de días trabajados
