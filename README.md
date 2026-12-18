@@ -29,14 +29,15 @@ El DNI se trata siempre como texto de 8 dígitos, completando con ceros a la izq
 **Supervisor.** Una ruta es `supervisor + id_vv`.
 
 1. **Coberturas que cuentan:** el número de promotores distintos activos en el último día del mes (FECHA_FIN = fin de mes en `tg`). Como mínimo 1 y como máximo lo que diga `cv_first`.
-2. **Con 1 cobertura:**
+2. **Target 0:** si en la ruta hay quien tiene target 0 y quien tiene target mayor a 0, siempre cuenta el que tiene target. Esto va antes que las demás reglas.
+3. **Con 1 cobertura:**
    - gana el promotor que estuvo más días;
    - si empatan, el más cercano a fin de mes;
    - si sigue el empate, el de mayor target.
-3. **Con doble cobertura:** primero cuentan los activos el último día del mes; después se aplica la misma regla.
-4. Si el promotor elegido estuvo menos de 16 días (según las fechas de `tg`), su target se multiplica por 0.5 y se redondea a entero. Por defecto se redondea siempre al entero de arriba (12.5 → 13, 0.5 → 1); también puede ser normal o hacia abajo. Los tres valores se pueden cambiar.
-6. El target siempre sale de `Target final` de `tg`, también para los POS que no están en `cv_first`. `h_cv` no se usa para el target.
-5. Por defecto, las rutas sin promotor (OPEN / SUPERVISOR) suman al supervisor sin la regla de días. Las dos cosas se pueden cambiar.
+4. **Con doble cobertura:** primero cuentan los activos el último día del mes; después se aplica la misma regla.
+5. Si el promotor elegido estuvo menos de 16 días (según las fechas de `tg`), su target se multiplica por 0.5 y se redondea a entero. Por defecto se redondea siempre al entero de arriba (12.5 → 13, 0.5 → 1); también puede ser normal o hacia abajo. Los tres valores se pueden cambiar.
+7. El target siempre sale de `Target final` de `tg`, también para los POS que no están en `cv_first`. `h_cv` no se usa para el target.
+6. Por defecto, las rutas sin promotor (OPEN / SUPERVISOR) suman al supervisor sin la regla de días. Las dos cosas se pueden cambiar.
 
 Días = `FECHA_FIN − FECHA_INICIO + 1` (de `tg`).
 
