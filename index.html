@@ -1,186 +1,219 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Calculadora de target</title>
-<meta name="claude:search" content="Calculadora web de target de promotores y supervisores a partir de un Excel de asignaciones con catálogos de IDs y plan inicial de cobertura. Se ajustan reglas como días mínimos y factor, y se obtienen alertas, tablas auditables y líneas SQL listas para cargar. Parecida a una herramienta de cálculo de metas comerciales.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de target — VIVO</title>
+<meta name="claude:search" content="Calculadora web de target de promotores y supervisores a partir de un Excel de asignaciones con catálogos de IDs y plan inicial de cobertura. Se ajustan reglas como días mínimos, factor, redondeo y POS excluidos, y se obtienen alertas, tablas auditables y líneas SQL listas para cargar. Estilo de tablero corporativo con barra negra, pestañas y tarjetas.">
+<meta name="robots" content="noindex,nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--bg:light-dark(#fff,#0e1714);--ink:light-dark(#14201c,#e7efe9);--mute:light-dark(#5b6b65,#9db0a8);--line:light-dark(#dfe6e2,#26352f);--card:light-dark(#f4f7f5,#15211d);--bar:light-dark(#00463c,#8fd6b0)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
-h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
-.w{max-width:1240px;margin:0 auto;padding:0 18px}
-.scroll{overflow-x:auto}
-button,select,input,textarea{font:inherit;font-size:16px}
-button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-weight:600;color:var(--mute);white-space:nowrap}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+:root { --bg:#f4f6ff; --bg2:#eaeefc; --surface:#fff; --border:#d4daff; --ink:#0d1540; --ink2:#2d3a6e; --muted:#7a85b8; --accent:#1e46e6; --accent2:#9fb2f7;
+  --good:#1a6b3a; --good-bg:#e8f5ed; --warn:#b87800; --warn-bg:#fef3d0; --bad:#b3261e; --bad-bg:#fdeceb; color-scheme:light; }
+* { margin:0; padding:0; box-sizing:border-box; min-width:0; }
+body { background:var(--bg); color:var(--ink); font-family:'Exo 2',system-ui,sans-serif; font-size:14px; min-height:100vh; padding-bottom:60px; overflow-x:clip; }
+button, input, select, textarea { font-family:inherit; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.topbar { background:#000; color:#fff; padding:10px 32px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; flex-wrap:wrap; gap:8px; }
+.brand { font-weight:800; font-size:15px; letter-spacing:.04em; display:flex; align-items:center; gap:10px; }
+.dot { width:8px; height:8px; border-radius:50%; background:#33d17a; box-shadow:0 0 8px #33d17a; }
+.top-right { display:flex; align-items:center; gap:10px; font-size:12px; color:rgba(255,255,255,.6); flex-wrap:wrap; }
+.btn { background:rgba(30,70,230,.25); border:1px solid rgba(77,110,240,.6); color:#fff; font-weight:700; font-size:12px; min-height:36px; padding:0 14px; border-radius:8px; cursor:pointer; }
+.btn:hover { background:rgba(30,70,230,.45); }
+.btn.solid { background:var(--accent); border-color:var(--accent); }
+.hero { background:#000; color:#fff; padding:24px 32px 0; }
+.hero h1 { font-weight:800; font-size:clamp(22px,3.4vw,32px); line-height:1.1; } .hero h1 span { color:var(--accent); }
+.hero p { color:rgba(255,255,255,.6); font-size:13px; margin-top:6px; max-width:80ch; }
+.tabs { display:flex; gap:4px; margin-top:18px; overflow-x:auto; }
+.tabs a { flex:none; color:rgba(255,255,255,.55); font-weight:700; font-size:13px; padding:11px 20px; border-radius:10px 10px 0 0; white-space:nowrap; text-decoration:none; display:flex; align-items:center; gap:6px; }
+.tabs a:hover { color:#fff; }
+.tabs a[aria-selected=true] { background:var(--bg); color:var(--ink); }
+.tabs a span { font-size:11px; background:rgba(255,255,255,.15); border-radius:20px; padding:1px 8px; }
+.tabs a[aria-selected=true] span { background:var(--bg2); color:var(--ink2); }
+.tabs a.hot span { background:var(--bad); color:#fff; }
+.main { max-width:1240px; margin:0 auto; padding:22px 20px 0; }
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 
-<style>
-#top{background:var(--g);color:#fff;padding:28px 0 30px}
-#top h1{font-size:clamp(32px,5vw,50px)}
-#top p{color:var(--lime);margin:8px 0 0;max-width:75ch}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:24px;border-top:1px solid #ffffff33}
-.kpi{padding:14px 16px 4px 0}
-.kpi b{display:block;font:700 clamp(28px,4vw,40px)/1.1 "Inter Tight",sans-serif}
-.kpi span{color:var(--lime);font-size:14px}
-.kpi.alert b{color:var(--coral)}
-.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:22px;background:#ffffff12;border-radius:12px;padding:16px}
-.ctrl label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--lime)}
-.ctrl select,.ctrl input[type=number],.ctrl input[type=search],.ctrl input[type=date],.ctrl textarea{min-height:44px;border-radius:8px;border:1px solid #ffffff40;background:#00352d;color:#fff;padding:0 10px}
-.ctrl textarea{padding:8px 10px;min-height:88px;resize:vertical}
-.ctrl .wide{grid-column:1/-1}
-.ctrl .chk{flex-direction:row;align-items:center;gap:10px;color:#fff}
-.ctrl .chk input{flex:none;width:22px;height:22px;accent-color:var(--coral)}
-.src{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px;font-size:14px;color:var(--lime)}
-.src button{background:#fff;color:var(--g);border:0;font-weight:600}
-</style>
-<header id="top"><div class="w">
-  <h1>Target de promotores y supervisores</h1>
+<div class="topbar">
+  <div class="brand"><div class="dot"></div> VIVO — Calculadora de target</div>
+  <div class="top-right"><span id="srcName">Sin archivo</span>
+    <button type="button" class="btn solid" id="upBtn">Subir Excel</button><input id="up" type="file" accept=".xlsx,.xls,.xlsm" hidden>
+    <button type="button" class="btn" id="reset">Restablecer parámetros</button></div>
+</div>
+<div class="hero">
+  <h1>Target de <span>promotores y supervisores</span></h1>
   <p id="lead">Cargando datos…</p>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Vistas">
+    <a href="#supervisores" role="tab" data-t="sec-sup">Supervisores</a>
+    <a href="#promotores" role="tab" data-t="sec-pro">Promotores</a>
+    <a href="#detalle" role="tab" data-t="sec-det">Detalle por ruta</a>
+    <a href="#alertas" role="tab" data-t="sec-al" id="tabAl">Alertas <span id="nAl">0</span></a>
+    <a href="#sql" role="tab" data-t="sec-sql">SQL</a>
+  </nav>
+</div>
+
+<style>
+details.fbox { margin-bottom:20px; } details.fbox > summary { list-style:none; cursor:pointer; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 18px; font-weight:700; font-size:13px; color:var(--ink2); display:flex; justify-content:space-between; }
+details.fbox > summary::-webkit-details-marker { display:none; } details.fbox > summary::after { content:'▾'; color:var(--muted); } details.fbox:not([open]) > summary::after { content:'▸'; }
+details.fbox[open] > summary { border-radius:12px 12px 0 0; border-bottom:none; }
+.filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px 14px; align-items:end; background:var(--surface); border:1px solid var(--border); border-top:none; border-radius:0 0 12px 12px; padding:6px 18px 18px; }
+.field { display:flex; flex-direction:column; gap:5px; }
+.field > span, .field label { font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.field select, .field input, .field textarea { background:var(--bg); border:1.5px solid var(--border); border-radius:8px; padding:0 11px; min-height:40px; font-size:14px; font-weight:600; color:var(--ink); outline:none; width:100%; }
+.field textarea { padding:8px 11px; min-height:76px; resize:vertical; font-weight:500; }
+.field select:focus, .field input:focus, .field textarea:focus { border-color:var(--accent); }
+.field.wide { grid-column:1/-1; } .field .help { font-size:12px; color:var(--muted); text-transform:none; letter-spacing:0; font-weight:500; }
+.chk { display:flex; align-items:center; gap:10px; font-size:13px; font-weight:600; color:var(--ink2); min-height:40px; }
+.chk input { flex:none; width:20px; height:20px; accent-color:var(--accent); }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:22px; }
+.kpi { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+.kpi b { display:block; font-size:26px; font-weight:800; line-height:1; margin-bottom:6px; color:var(--ink); }
+.kpi span { font-size:10px; color:var(--muted); font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
+.kpi:first-child b, .kpi:nth-child(2) b { color:var(--accent); } .kpi.alert b { color:var(--bad); }
+</style>
+<div class="main">
+  <details class="fbox" open>
+    <summary>Reglas y filtros</summary>
+    <form class="filters" id="f" onsubmit="return false">
+      <div class="field"><label for="fecha">Último día del mes / fecha de carga</label><input id="fecha" type="date"></div>
+      <div class="field"><label for="minD">Días mínimos del promotor</label><input id="minD" type="number" min="1" max="31" step="1" value="16"></div>
+      <div class="field"><label for="fac">Factor si no llega a los días</label><input id="fac" type="number" min="0" max="1" step="0.05" value="0.5"></div>
+      <div class="field"><label for="round">Redondeo (target entero)</label>
+        <select id="round"><option value="ceil" selected>Hacia arriba (2.1 → 3)</option><option value="round">Normal (0.5 sube)</option><option value="floor">Hacia abajo</option></select></div>
+      <div class="field"><label for="zone">Zona (vista)</label><select id="zone"><option value="">Todas</option></select></div>
+      <div class="field"><label for="sup">Supervisor (vista)</label><select id="sup"><option value="">Todos</option></select></div>
+      <div class="field"><label for="q">Buscar (promotor, DNI, POS)</label><input id="q" type="search" placeholder="Ej. Huancayo"></div>
+      <label class="chk"><input id="openInc" type="checkbox" checked> Incluir rutas sin promotor en el supervisor</label>
+      <label class="chk"><input id="openHalf" type="checkbox"> Aplicar regla de días a rutas sin promotor</label>
+      <div class="field wide"><label for="exc">POS que NO cuentan para el supervisor (el promotor sí cobra)</label>
+        <textarea id="exc" placeholder="Frank Paiva | Tf_Piureal&#10;Cac Ayacucho&#10;4427"></textarea>
+        <span class="help">Uno por línea: Supervisor | POS, solo el POS o su id_vv. También puedes usar el botón Excluir en Detalle por ruta o una pestaña "excluir" en el Excel.</span></div>
+    </form>
+  </details>
   <div class="kpis" id="kpis"></div>
-  <form class="ctrl" id="f" onsubmit="return false">
-    <label>Último día del mes / fecha de carga<input id="fecha" type="date"></label>
-    <label>Días mínimos del promotor<input id="minD" type="number" min="1" max="31" step="1" value="16"></label>
-    <label>Factor si no llega a los días<input id="fac" type="number" min="0" max="1" step="0.05" value="0.5"></label>
-    <label>Redondeo (el target es entero)
-      <select id="round"><option value="ceil" selected>Hacia arriba (2.1 → 3)</option><option value="round">Normal (0.5 sube)</option><option value="floor">Hacia abajo</option></select></label>
-    <label class="chk"><input id="openHalf" type="checkbox"> Aplicar regla de días a rutas sin promotor (OPEN / SUPERVISOR)</label>
-    <label class="chk"><input id="openInc" type="checkbox" checked> Incluir rutas sin promotor en el target del supervisor</label>
-    <label>Zona (vista)<select id="zone"><option value="">Todas</option></select></label>
-    <label>Supervisor (vista)<select id="sup"><option value="">Todos</option></select></label>
-    <label>Buscar (promotor, DNI, POS)<input id="q" type="search" placeholder="Ej. Huancayo"></label>
-  </form>
-  <div class="src"><span id="srcName">Sin archivo</span>
-    <button type="button" id="upBtn">Subir Excel</button><input id="up" type="file" accept=".xlsx,.xls,.xlsm" hidden>
-    <button type="button" id="reset">Restablecer parámetros</button></div>
-</div></header>
 
 <style>
-#tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-#tabs .w{display:flex;gap:4px;overflow-x:auto}
-#tabs a{flex:none;display:flex;align-items:center;min-height:52px;padding:0 16px;color:var(--mute);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
-#tabs a[aria-selected=true]{color:var(--ink);border-color:var(--coral)}
-#tabs a span{margin-left:6px;font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:0 7px}
-#tabs a.hot span{background:var(--coral);color:#fff;border-color:var(--coral)}
-section{padding:30px 0 40px}
-section[hidden]{display:none}
-.sub{color:var(--mute);margin:0 0 18px;max-width:75ch}
-.head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.al{border-left:4px solid var(--coral);background:var(--card);border-radius:0 10px 10px 0;padding:12px 16px;margin-bottom:10px}
-.al.info{border-color:var(--mute)}
-.al.info summary{color:var(--mute)}
-.al summary{cursor:pointer;font-weight:600;min-height:28px}
-.al summary span{color:var(--mute);font-weight:400}
-.al ul{margin:8px 0 0;padding-left:20px;font-size:14px}
-.ok-msg{color:var(--mute)}
+section[hidden] { display:none; }
+.sec { font-weight:700; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:6px 0 12px; display:flex; align-items:center; gap:10px; }
+.sec::after { content:''; flex:1; height:1px; background:var(--border); }
+.secrow { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; } .secrow .sec { flex:1; margin:0; }
+.hint { font-size:12px; color:var(--muted); margin:-4px 0 14px; line-height:1.6; max-width:110ch; }
+.acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.cbtn { background:var(--accent); color:#fff; border:none; border-radius:8px; min-height:34px; padding:0 14px; font-weight:700; font-size:12px; cursor:pointer; white-space:nowrap; }
+.cbtn:hover { background:#1535c0; } .cbtn.alt { background:var(--surface); color:var(--ink2); border:1.5px solid var(--border); } .cbtn.alt:hover { border-color:var(--accent); }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px 18px; margin-bottom:22px; }
+.tw { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:auto; margin-bottom:16px; max-height:640px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { padding:9px 14px; text-align:left; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; background:var(--bg2); color:var(--muted); border-bottom:1px solid var(--border); position:sticky; top:0; white-space:nowrap; z-index:1; }
+td { padding:7px 14px; border-bottom:1px solid var(--border); vertical-align:top; }
+th.n, td.n { text-align:right; font-variant-numeric:tabular-nums; } tbody tr:hover td { background:var(--bg); }
+tr.grp td { border-top:2px solid var(--border); }
+tbody tr:last-child td b { font-weight:800; }
+.tag { display:inline-block; text-align:center; padding:2px 9px; border-radius:20px; font-weight:700; font-size:11px; white-space:nowrap; background:var(--bg2); color:var(--ink2); }
+.tag.ok { background:var(--good-bg); color:var(--good); } .tag.half { background:var(--warn-bg); color:var(--warn); }
+.tag.dbl { background:#e4e9ff; color:var(--accent); } .tag.no { background:var(--bg2); color:var(--muted); }
+.tag.ex { background:var(--bad-bg); color:var(--bad); border:1px dashed var(--bad); }
+.xb { background:var(--surface); border:1.5px solid var(--border); color:var(--ink2); border-radius:7px; min-height:28px; padding:0 9px; font-size:11px; font-weight:700; cursor:pointer; margin-left:4px; }
+.xb:hover { border-color:var(--bad); color:var(--bad); }
+.more { margin-top:4px; }
+.ok-msg { color:var(--muted); font-size:12px; }
+.bars { display:grid; gap:4px; }
+.br { display:grid; grid-template-columns:minmax(110px,190px) minmax(0,1fr) 64px; gap:10px; align-items:center; font-size:13px; font-weight:600; cursor:pointer; border-radius:8px; padding:3px 6px; }
+.br:hover, .br.on { background:var(--bg); }
+.br .tr { height:12px; position:relative; }
+.br .tr i { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:4px; }
+.br .tr s { position:absolute; inset:0 auto 0 0; background:var(--accent2); border-radius:4px; }
+.br b { text-align:right; font-variant-numeric:tabular-nums; font-weight:800; }
+.leg { display:flex; gap:18px; font-size:11px; color:var(--muted); font-weight:600; margin-bottom:12px; flex-wrap:wrap; }
+.leg i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:6px; }
+.pf { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:12px; font-weight:600; color:var(--ink2); }
+.pf > span:first-child { font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.pf label { display:flex; gap:6px; align-items:center; }
+.pf input { width:76px; background:var(--bg); border:1.5px solid var(--border); border-radius:8px; min-height:34px; padding:0 10px; font-size:14px; font-weight:600; color:var(--ink); }
+.pf button { background:var(--bg); border:1.5px solid var(--border); color:var(--ink2); border-radius:8px; min-height:34px; padding:0 12px; font-weight:700; font-size:12px; cursor:pointer; }
+.pf button:hover { border-color:var(--accent); color:var(--accent); }
+.al { background:var(--surface); border:1px solid var(--border); border-left:4px solid var(--bad); border-radius:12px; padding:12px 16px; margin-bottom:10px; }
+.al.info { border-left-color:var(--muted); }
+.al summary { cursor:pointer; font-weight:700; color:var(--ink); min-height:24px; }
+.al.info summary { color:var(--ink2); } .al summary span { color:var(--muted); font-weight:500; }
+.al ul { margin:8px 0 0; padding-left:20px; font-size:13px; line-height:1.7; }
+.sql { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
+.sql h3 { font-size:13px; font-weight:700; color:var(--ink2); margin-bottom:2px; }
+.sql p { margin:0 0 10px; color:var(--muted); font-size:12px; }
+.sql input { width:100%; background:var(--bg); border:1.5px solid var(--border); border-radius:8px; min-height:38px; padding:0 10px; margin-bottom:10px; font:13px ui-monospace,Menlo,monospace; color:var(--ink); }
+.sql pre { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:12px; max-height:360px; overflow:auto; font:12.5px/1.5 ui-monospace,Menlo,monospace; margin:0 0 10px; color:var(--ink2); }
+@media (max-width:860px) {
+  .main { padding:14px 10px 0; } .topbar { padding:10px 14px; } .hero { padding:18px 14px 0; }
+  .filters { grid-template-columns:1fr 1fr; } th, td { padding:7px 9px; } .kpi b { font-size:22px; }
+}
+@media (max-width:600px){ table{font-size:12px} .stack thead{display:none} .stack tr{display:grid;padding-block:8px} .stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.5em;text-align:start} .stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase} .stack td:empty{display:none} .filters{grid-template-columns:1fr} }
 </style>
-<nav id="tabs" aria-label="Vistas"><div class="w" role="tablist">
-  <a href="#supervisores" role="tab" data-t="sec-sup">Supervisores</a>
-  <a href="#promotores" role="tab" data-t="sec-pro">Promotores</a>
-  <a href="#detalle" role="tab" data-t="sec-det">Detalle por ruta</a>
-  <a href="#alertas" role="tab" data-t="sec-al" id="tabAl">Alertas <span id="nAl">0</span></a>
-  <a href="#sql" role="tab" data-t="sec-sql">SQL</a>
-</div></nav>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 
-<section id="sec-al" hidden><div class="w">
-  <h2>Alertas</h2>
-  <p class="sub">Revísalas antes de cargar el SQL. En rojo lo que conviene corregir; en gris lo informativo (ahí siempre gana tg).</p>
-  <div id="alerts"></div>
-</div></section>
+  <!-- ═══ SUPERVISORES ═══ -->
+  <section id="sec-sup" hidden>
+    <div class="secrow"><div class="sec">Target por supervisor</div><button type="button" class="cbtn alt" id="cpSup">Copiar tabla</button></div>
+    <p class="hint">Una ruta es supervisor + id_vv. Cuentan tantos promotores como estén activos el último día del mes, con tope en el plan inicial (cv_first) y mínimo uno. Con una cobertura se toma al que más días estuvo y, si empatan, al más cercano a fin de mes. Si estuvo menos de los días mínimos (fechas de tg), su target se multiplica por el factor y se redondea a entero. El target siempre sale de tg.</p>
+    <div class="card">
+      <div class="leg"><span><i style="background:var(--accent)"></i>Target supervisor final</span><span><i style="background:var(--accent2)"></i>Descontado por días</span><span>Toca un supervisor para ver su detalle</span></div>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="tw"><table class="stack" id="tSup"></table></div>
+  </section>
 
-<style>
-.bars{display:grid;gap:6px;margin-bottom:22px}
-.br{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px;cursor:pointer;border-radius:6px;padding:2px 4px}
-.br:hover,.br.on{background:var(--card)}
-.br .tr{height:18px;position:relative}
-.br .tr i{position:absolute;inset:0 auto 0 0;background:var(--bar);border-radius:0 4px 4px 0}
-.br .tr s{position:absolute;inset:0 auto 0 0;background:var(--coral);border-radius:0 4px 4px 0}
-.br b{text-align:right;font-variant-numeric:tabular-nums}
-.leg{display:flex;gap:18px;font-size:13px;color:var(--mute);margin-bottom:10px;flex-wrap:wrap}
-.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
-.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
-.tag.ok{background:var(--g);color:#fff;border-color:var(--g)}
-.tag.half{background:var(--coral);color:#fff;border-color:var(--coral)}
-.tag.dbl{background:var(--lime);color:var(--g);border-color:var(--lime)}
-.tag.no{color:var(--mute)}
-tr.grp td{border-top:2px solid var(--line)}
-.more{margin-top:12px}
-.pf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;font-size:14px}
-.pf label{display:flex;gap:6px;align-items:center}
-.pf input{width:80px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
-</style>
-<section id="sec-sup" hidden><div class="w">
-  <div class="head"><div><h2>Supervisores</h2>
-  <p class="sub">Una ruta es supervisor + id_vv. Cuentan tantos promotores como estén activos el último día del mes, con tope en el plan inicial (cv_first) y mínimo uno. Con una cobertura se toma al que más días estuvo y, si empatan, al más cercano a fin de mes. Si estuvo menos de los días mínimos (fechas de tg), su target se multiplica por el factor y se redondea a entero. El target siempre sale de tg; h_cv no se usa para el target.</p></div>
-  <button type="button" id="cpSup">Copiar tabla</button></div>
-  <div class="leg"><span><i style="background:var(--bar)"></i>Target supervisor final</span><span><i style="background:var(--coral)"></i>Descontado por días</span><span>Toca un supervisor para filtrar el detalle</span></div>
-  <div class="bars" id="bars"></div>
-  <div class="scroll"><table class="stack" id="tSup"></table></div>
-</div></section>
+  <!-- ═══ PROMOTORES ═══ -->
+  <section id="sec-pro" hidden>
+    <div class="secrow"><div class="sec">Target por promotor</div><button type="button" class="cbtn alt" id="cpPro">Copiar tabla</button></div>
+    <p class="hint">Target de cada promotor según tg. Se excluyen las filas con DNI vacío, nulo o cero. id_ur, id_ty, id_ps e id_lv salen de su último día en h_cv. Días trabajados = días distintos del mes que cubren sus filas de tg.</p>
+    <div class="pf"><span>Días trabajados</span>
+      <label>desde <input id="dMin" type="number" min="0" max="31" step="1" placeholder="0" aria-label="Días trabajados desde"></label>
+      <label>hasta <input id="dMax" type="number" min="0" max="31" step="1" placeholder="31" aria-label="Días trabajados hasta"></label>
+      <button type="button" data-r="0-15">Menos de 16</button><button type="button" data-r="16-31">16 o más</button><button type="button" data-r="">Todos</button>
+      <span id="pCount" class="ok-msg"></span></div>
+    <div class="tw"><table class="stack" id="tPro"></table></div>
+    <button type="button" class="cbtn alt more" id="moreP">Ver más</button>
+  </section>
 
-<section id="sec-pro" hidden><div class="w">
-  <div class="head"><div><h2>Promotores</h2>
-  <p class="sub">Target de cada promotor según tg. Se excluyen las filas con DNI vacío, nulo o cero. id_ur, id_ty, id_ps e id_lv salen de su último día en h_cv. Días trabajados = días distintos del mes que cubren sus filas de tg.</p></div>
-  <button type="button" id="cpPro">Copiar tabla</button></div>
-  <div class="pf"><span>Días trabajados en el mes</span>
-    <label>desde <input id="dMin" type="number" min="0" max="31" step="1" placeholder="0" aria-label="Días trabajados desde"></label>
-    <label>hasta <input id="dMax" type="number" min="0" max="31" step="1" placeholder="31" aria-label="Días trabajados hasta"></label>
-    <button type="button" data-r="0-15">Menos de 16</button><button type="button" data-r="16-31">16 o más</button><button type="button" data-r="">Todos</button>
-    <span id="pCount" class="ok-msg"></span></div>
-  <div class="scroll"><table class="stack" id="tPro"></table></div>
-  <button type="button" class="more" id="moreP">Ver más</button>
-</div></section>
+  <!-- ═══ DETALLE POR RUTA ═══ -->
+  <section id="sec-det" hidden>
+    <div class="secrow"><div class="sec">Detalle por ruta</div>
+      <div class="acts"><label class="chk"><input id="onlyRep" type="checkbox"> Solo rutas repetidas</label>
+      <button type="button" class="cbtn alt" id="clrSup" hidden>Quitar filtro</button><button type="button" class="cbtn alt" id="cpDet">Copiar tabla</button></div></div>
+    <p class="hint">Cada fila de la pestaña tg con la decisión tomada para el supervisor. Con el botón Excluir sacas una ruta del target del supervisor.</p>
+    <div class="tw"><table class="stack" id="tDet"></table></div>
+    <button type="button" class="cbtn alt more" id="moreD">Ver más</button>
+  </section>
 
-<style>
-.sql{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px}
-.sql h3{font:600 18px/1.2 "Inter Tight",sans-serif;margin:0 0 4px}
-.sql p{margin:0 0 8px;color:var(--mute);font-size:14px}
-.sql input{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;margin-bottom:8px;font:14px ui-monospace,Menlo,monospace}
-.sql pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;max-height:340px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,monospace;margin:0 0 10px}
-</style>
-<section id="sec-sql" hidden><div class="w">
-  <h2>SQL para cargar</h2>
-  <p class="sub">Mismo formato que tus columnas de Excel. Si escribes el encabezado INSERT, se arma la sentencia completa y termina en punto y coma.</p>
-  <div class="sql">
-    <div><h3>Promotores</h3><p>(fecha, id_ur, id_vv, id_ty, id_ps, id_lv, target)</p>
-      <input id="hP" placeholder="INSERT INTO tabla_promotor VALUES (opcional)" aria-label="Encabezado INSERT promotores">
-      <pre id="sqlP"></pre><div class="acts"><button type="button" id="cpSqlP">Copiar SQL</button><button type="button" id="dlSqlP">Descargar .sql</button><span id="nP" class="ok-msg"></span></div></div>
-    <div><h3>Supervisores</h3><p>(fecha, id_sup_tg, id_zn, id_vv, 'Account_int', tg_sup, id_lv)</p>
-      <input id="hS" placeholder="INSERT INTO tabla_supervisor VALUES (opcional)" aria-label="Encabezado INSERT supervisores">
-      <pre id="sqlS"></pre><div class="acts"><button type="button" id="cpSqlS">Copiar SQL</button><button type="button" id="dlSqlS">Descargar .sql</button><span id="nS" class="ok-msg"></span></div></div>
-  </div>
-</div></section>
+  <!-- ═══ ALERTAS ═══ -->
+  <section id="sec-al" hidden>
+    <div class="sec">Alertas</div>
+    <p class="hint">Revísalas antes de cargar el SQL. Borde rojo: conviene corregir. Borde gris: informativo (ahí siempre gana tg).</p>
+    <div id="alerts"></div>
+  </section>
 
-<section id="sec-det" hidden><div class="w">
-  <div class="head"><div><h2>Detalle por ruta</h2>
-  <p class="sub">Cada fila de la pestaña tg con la decisión tomada para el supervisor.</p></div>
-  <div class="acts"><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input id="onlyRep" type="checkbox" style="width:22px;height:22px;accent-color:var(--coral)"> Solo rutas repetidas</label>
-  <button type="button" id="clrSup" hidden>Quitar filtro</button><button type="button" id="cpDet">Copiar tabla</button></div></div>
-  <div class="scroll"><table class="stack" id="tDet"></table></div>
-  <button type="button" class="more" id="moreD">Ver más</button>
-</div></section>
+  <!-- ═══ SQL ═══ -->
+  <section id="sec-sql" hidden>
+    <div class="sec">SQL para cargar</div>
+    <p class="hint">Mismo formato que las columnas de Excel. Si escribes el encabezado INSERT, se arma la sentencia completa y termina en punto y coma. El SQL siempre es completo: no depende de los filtros de vista.</p>
+    <div class="sql">
+      <div class="card"><h3>Promotores</h3><p>(fecha, id_ur, id_vv, id_ty, id_ps, id_lv, target)</p>
+        <input id="hP" placeholder="INSERT INTO tabla_promotor VALUES (opcional)" aria-label="Encabezado INSERT promotores">
+        <pre id="sqlP"></pre><div class="acts"><button type="button" class="cbtn" id="cpSqlP">Copiar SQL</button><button type="button" class="cbtn alt" id="dlSqlP">Descargar .sql</button><span id="nP" class="ok-msg"></span></div></div>
+      <div class="card"><h3>Supervisores</h3><p>(fecha, id_sup_tg, id_zn, id_vv, 'Account_int', tg_sup, id_lv)</p>
+        <input id="hS" placeholder="INSERT INTO tabla_supervisor VALUES (opcional)" aria-label="Encabezado INSERT supervisores">
+        <pre id="sqlS"></pre><div class="acts"><button type="button" class="cbtn" id="cpSqlS">Copiar SQL</button><button type="button" class="cbtn alt" id="dlSqlS">Descargar .sql</button><span id="nS" class="ok-msg"></span></div></div>
+    </div>
+  </section>
 
-<footer class="w" style="padding:20px 18px 40px;color:var(--mute);font-size:13px">Pestañas: tg (fuente de verdad), m_pos (Account_vv &amp; pos → id_vv), super, cv_first (plan inicial) y h_cv (datos del promotor y validación). DNI como texto de 8 dígitos. Días = fecha fin − fecha inicio + 1 según tg. El cálculo corre en tu navegador; el Excel no sale de él.</footer>
+  <p class="hint" style="margin-top:24px">Pestañas del Excel: tg (fuente de verdad), m_pos (Account_vv &amp; pos → id_vv), super, cv_first (plan inicial), h_cv (datos del promotor y validación) y excluir (opcional). DNI como texto de 8 dígitos. Días = fecha fin − fecha inicio + 1 según tg. El cálculo corre en tu navegador; el Excel no sale de él.</p>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="js/calc.js?v=2026-12-18b"></script>
-<script src="js/app.js?v=2026-12-18b"></script>
+<script src="js/calc.js?v=2026-12-18d"></script>
+<script src="js/app.js?v=2026-12-18d"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
