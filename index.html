@@ -212,8 +212,20 @@ tbody tr:last-child td b { font-weight:800; }
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="js/calc.js?v=2026-12-18d"></script>
-<script src="js/app.js?v=2026-12-18d"></script>
+<script src="js/calc.js?v=2026-12-18f"></script>
+<script src="js/app.js?v=2026-12-18f"></script>
+<script>
+/* Aviso si index.html, js/calc.js y js/app.js no son de la misma versión (pasa cuando en GitHub se sube solo uno). */
+(function () {
+  const V = '2026-12-18f', vc = window.TargetCalc && window.TargetCalc.VERSION, va = window.TARGET_APP_VERSION;
+  if (vc === V && va === V) return;
+  const d = document.createElement('div');
+  d.setAttribute('role', 'alert');
+  d.style.cssText = 'background:#fdeceb;color:#b3261e;border-bottom:2px solid #b3261e;padding:12px 32px;font-weight:700;font-size:13px;line-height:1.5';
+  d.textContent = 'Archivos desactualizados: index.html es la versión ' + V + ', pero js/calc.js es ' + (vc || 'anterior') + ' y js/app.js es ' + (va || 'anterior') + '. Sube los tres archivos del último zip (js/calc.js y js/app.js dentro de la carpeta js) y recarga con Ctrl + F5.';
+  document.body.prepend(d);
+})();
+</script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
