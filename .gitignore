@@ -1,0 +1,8 @@
+# Datos con información personal (DNI, nombres): no versionar
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+data/*.json
+*.sql
+.DS_Store
