@@ -18,6 +18,7 @@
   const DEFAULTS = {
     minD: 16,          // días mínimos del promotor (según fechas de tg)
     fac: 0.5,          // factor si no llega a los días mínimos
+    round: 'ceil',     // el target no puede ser decimal: 'ceil' (siempre al entero de arriba), 'round' (normal), 'floor' (abajo)
     openHalf: false,   // aplicar regla de días a rutas sin promotor
     openInc: true,     // incluir rutas sin promotor en el target del supervisor
     fecha: ''          // fecha de carga / último día del mes 'YYYY-MM-DD'; vacío = último FECHA_FIN de tg
@@ -72,6 +73,7 @@
   function compute(book, opt) {
     const p = Object.assign({}, DEFAULTS, opt || {});
     const alerts = [];
+    const R0 = { round: Math.round, ceil: Math.ceil, floor: Math.floor }[p.round] || Math.ceil;
     const warn = (tipo, detalle, filas, nivel) => alerts.push({ tipo, detalle, filas: filas || [], nivel: nivel || 'alerta' });
 
     // ---------- catálogos ----------
@@ -81,7 +83,11 @@
       const k1 = a + '|' + norm(r.pos); if (!posMap.has(k1)) posMap.set(k1, v);
       const k2 = a + '|' + norm(r.pos_vv); if (r.pos_vv && !posVVMap.has(k2)) posVVMap.set(k2, v);
     }
-    const findPos = (acc, pos) => posMap.get(norm(acc) + '|' + norm(pos)) || posVVMap.get(norm(acc) + '|' + norm(pos)) || null;
+    const byName = new Map();                           // POS -> id_vv solo si el nombre es único en m_pos
+    for (const r of book.mp) { const k = norm(r.pos); const v = byName.get(k); if (v === undefined) byName.set(k, { id_vv: num(r.id_vv), pos_vv: r.pos_vv ?? r.pos }); else if (v && v.id_vv !== num(r.id_vv)) byName.set(k, null); }
+    const findPos = (acc, pos, acc2) => posMap.get(norm(acc) + '|' + norm(pos)) || posVVMap.get(norm(acc) + '|' + norm(pos))
+      || (acc2 != null && (posMap.get(norm(acc2) + '|' + norm(pos)) || posVVMap.get(norm(acc2) + '|' + norm(pos)))) || null;
+    const findPosLoose = (acc, pos, acc2) => findPos(acc, pos, acc2) || byName.get(norm(pos)) || null;
     const supMap = new Map();
     for (const r of book.sp) if (r.supervisor) supMap.set(norm(r.supervisor), { id_ur: num(r.id_ur), id_lv: num(r.id_lv) });
     const supName = new Map(); for (const r of book.sp) if (r.supervisor && num(r.id_ur) != null && !supName.has(num(r.id_ur))) supName.set(num(r.id_ur), r.supervisor);
@@ -132,8 +138,16 @@
     const bySupD = new Map();
     for (const r of rows) if (r.dni) { let o = bySupD.get(r.dni); if (!o) bySupD.set(r.dni, o = { prom: r.prom, sups: new Map() });
       const s = o.sups.get(r.sup) || { ini: r.ini, fin: r.fin }; if (r.ini < s.ini) s.ini = r.ini; if (r.fin > s.fin) s.fin = r.fin; o.sups.set(r.sup, s); }
-    const multi = [...bySupD.entries()].filter(([, o]) => o.sups.size > 1).map(([dni, o]) => ({ dni, prom: o.prom, sups: [...o.sups.entries()].map(([s, v]) => ({ sup: s, ini: v.ini, fin: v.fin })) }));
+    const multi = [...bySupD.entries()].filter(([, o]) => o.sups.size > 1).map(([dni, o]) => ({ dni, prom: o.prom, sups: [...o.sups.entries()].map(([s, v]) => ({ sup: s, ini: v.ini, fin: v.fin })).sort((a, b) => a.ini.localeCompare(b.ini) || a.fin.localeCompare(b.fin)) }));
     if (multi.length) warn('Promotor con más de un supervisor', 'Estuvo con más de un supervisor en el mes. Su target va a cada supervisor según la ruta.', multi.map(m => `${m.prom} (${m.dni}): ` + m.sups.map(s => `${s.sup} ${s.ini.slice(5)}→${s.fin.slice(5)}`).join(' | ')));
+
+    // supervisor con más de una zona / zona con más de un supervisor (según tg)
+    const supZ = new Map(), zSup = new Map();
+    for (const r of rows) { (supZ.get(r.sup) || supZ.set(r.sup, new Set()).get(r.sup)).add(r.zone); (zSup.get(r.zone) || zSup.set(r.zone, new Set()).get(r.zone)).add(r.sup); }
+    const sz = [...supZ].filter(([, z]) => z.size > 1).map(([s, z]) => `${s}: ${[...z].join(', ')}`);
+    if (sz.length) warn('Supervisor con más de una zona', 'En tg el supervisor aparece en varias zonas.', sz);
+    const zs = [...zSup].filter(([, x]) => x.size > 1).map(([z, x]) => `${z}: ${[...x].join(', ')}`);
+    if (zs.length) warn('Zona con más de un supervisor', 'En tg la zona aparece con varios supervisores.', zs);
 
     // filas duplicadas exactas
     const seen = new Set(), dup = [];
@@ -152,14 +166,16 @@
     if (noH.length) warn('DNI + POS no está en h_cv', 'La fila de tg se usa igual; los datos del promotor salen de su último día en h_cv.', noH, 'info');
 
     // ---------- plan inicial (cv_first): cobertura máxima por POS ----------
-    const plan = new Map(), cfNoVV = [];
+    const plan = new Map(), cfNoVV = [], cfFix = [];
     for (const r of book.cf) {
       if (!r.POS_vv) continue;
-      const pm = findPos(r.Account_vv, r.POS_vv);
+      const pm = findPos(r.Account_vv, r.POS_vv, r.Account_int) || findPosLoose(r.Account_vv, r.POS_vv, r.Account_int);
       const k = pm ? 'VV:' + pm.id_vv : 'POS:' + norm(r.Account_vv) + '|' + norm(r.POS_vv);
       if (!pm) cfNoVV.push(`${r.Account_vv} · ${r.POS_vv}`);
+      else if (!findPos(r.Account_vv, r.POS_vv)) cfFix.push(`${r.POS_vv}: Account_vv "${r.Account_vv ?? ''}" no cruza; se encontró por ${findPos(r.Account_vv, r.POS_vv, r.Account_int) ? 'Account_int' : 'nombre de POS'} (id_vv ${pm.id_vv})`);
       plan.set(k, (plan.get(k) || 0) + 1);
     }
+    if (cfFix.length) warn('cv_first con Account_vv a corregir', 'El POS se cruzó igual, pero conviene corregir la cuenta en cv_first.', cfFix, 'info');
     if (cfNoVV.length) warn('POS de cv_first sin id_vv', 'No se encontró en m_pos; se cruza por nombre.', [...new Set(cfNoVV)], 'info');
     const planOf = r => plan.get(r.id_vv != null ? 'VV:' + r.id_vv : 'POS:' + norm(r.accVV) + '|' + norm(r.pos));
 
@@ -190,8 +206,8 @@
         let half = false, val = 0;
         if (use) {
           half = r.dias < p.minD && (!!r.dni || p.openHalf);
-          val = half ? r.tg * p.fac : r.tg;
-          why = (multiSlot ? `Doble cobertura (${slots} de plan ${cap})` : g.length > 1 ? 'Elegida en ruta repetida' : 'Ruta única') + (half ? ` · ${r.dias} días < ${p.minD}: ×${p.fac}` : '');
+          val = half ? R0(r.tg * p.fac) : r.tg;
+          why = (multiSlot ? `Doble cobertura (${slots} de plan ${cap})` : g.length > 1 ? 'Elegida en ruta repetida' : 'Ruta única') + (half ? ` · ${r.dias} días < ${p.minD}: ${r.tg} × ${p.fac} = ${val}` : '');
         }
         det.push(Object.assign({}, r, { grp: k, first: j === 0, n: g.length, rep: g.length > slots, slots, cap, act: act.size, dbl: multiSlot, use, half, val, why }));
       });
@@ -232,9 +248,12 @@
     if (noCv.length) warn('DNI sin datos en h_cv', 'No se encontró el DNI en h_cv; esas filas no salen en el SQL de promotores.', noCv.map(r => `${r.prom} (${r.dni}) · ${r.pos}`));
     const proSQL = [...PQ.values()].map(o => Object.assign(o, { sup: [...o.sup] })).sort((a, b) => a.id_ur - b.id_ur || (a.id_vv ?? 0) - (b.id_vv ?? 0));
 
+    // días trabajados del promotor en el mes = días distintos cubiertos por sus filas de tg
+    const daysW = new Map();
+    for (const r of rows) if (r.dni && r.ini && r.fin) { const set = daysW.get(r.dni) || new Set(); for (let d = dayN(r.ini); d <= dayN(r.fin); d++) set.add(d); daysW.set(r.dni, set); }
     const P = new Map();
     for (const o of proSQL) { let q = P.get(o.dni); if (!q) P.set(o.dni, q = { dni: o.dni, prom: o.prom, id_ur: o.id_ur, id_ty: o.id_ty, hFecha: o.hFecha, sups: new Set(), rutas: 0, dias: 0, tg: 0 }); o.sup.forEach(s => q.sups.add(s)); q.rutas++; q.dias = Math.max(q.dias, o.dias); q.tg += o.tg; }
-    const proms = [...P.values()].map(q => Object.assign(q, { sups: [...q.sups], multi: q.sups.size > 1 })).sort((a, b) => b.tg - a.tg);
+    const proms = [...P.values()].map(q => Object.assign(q, { sups: bySupD.get(q.dni) ? [...bySupD.get(q.dni).sups.entries()].sort((x, y) => x[1].ini.localeCompare(y[1].ini)).map(x => x[0]) : [...q.sups], multi: q.sups.size > 1, diasT: daysW.get(q.dni)?.size || 0 })).sort((a, b) => b.tg - a.tg);
 
     return { p, fecha, rows, det, sups, proms, supSQL, proSQL, multi, alerts, zoneMap };
   }
