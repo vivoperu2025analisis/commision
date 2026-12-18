@@ -1,0 +1,72 @@
+# Calculadora de target: promotores y supervisores
+
+Una página web estática que lee el Excel mensual de target, aplica las reglas de supervisor y genera las líneas SQL para cargar a la base. Todo corre en el navegador y el Excel no se envía a ningún servidor.
+
+## Uso
+
+1. Abre `index.html`. Puedes publicarlo en GitHub Pages o servirlo en local con `python -m http.server`.
+2. Pulsa **Subir Excel** y elige el archivo con las pestañas `tg`, `m_pos`, `super`, `cv_first` y `h_cv`.
+3. Revisa las **Alertas**: en rojo lo que conviene corregir, en gris lo informativo.
+4. Copia o descarga el SQL de promotores y el de supervisores.
+
+## Pestañas y llaves
+
+| Pestaña | Para qué se usa |
+|---|---|
+| `tg` | **Fuente de verdad** (Excel limpio de FFVV): supervisor, zona, Account_vv, pos, DNI, fechas y Target final. Si otra pestaña dice algo distinto, gana `tg`. |
+| `m_pos` | `Account_vv & pos` → `id_vv` (también prueba con `pos_vv`) |
+| `super` | Supervisor → `id_ur` (id_sup_tg) e `id_lv` |
+| `cv_first` | Plan inicial: cuántas coberturas tiene cada POS. Es el tope; nunca se cuenta más. |
+| `h_cv` | Solo datos del promotor: `id_ur`, `id_ty`, `id_ps`, `id_lv` del **último día que el promotor aparece** en `h_cv`. También sirve para deducir `zona → id_zn` y para validar contra `tg`. |
+
+El DNI se trata siempre como texto de 8 dígitos, completando con ceros a la izquierda (5054816 → 05054816).
+
+## Reglas
+
+**Promotor.** Se suma el `Target final` por `(id_ur, id_vv, id_ty, id_ps, id_lv)`. Se excluyen las filas con DNI vacío, nulo o cero.
+
+**Supervisor.** Una ruta es `supervisor + id_vv`.
+
+1. **Coberturas que cuentan:** el número de promotores distintos activos en el último día del mes (FECHA_FIN = fin de mes en `tg`). Como mínimo 1 y como máximo lo que diga `cv_first`.
+2. **Con 1 cobertura:**
+   - gana el promotor que estuvo más días;
+   - si empatan, el más cercano a fin de mes;
+   - si sigue el empate, el de mayor target.
+3. **Con doble cobertura:** primero cuentan los activos el último día del mes; después se aplica la misma regla.
+4. Si el promotor elegido estuvo menos de 16 días (según las fechas de `tg`), su target se multiplica por 0.5. Los dos valores se pueden cambiar.
+5. Por defecto, las rutas sin promotor (OPEN / SUPERVISOR) suman al supervisor sin la regla de días. Las dos cosas se pueden cambiar.
+
+Días = `FECHA_FIN − FECHA_INICIO + 1` (de `tg`).
+
+## Alertas
+
+- Promotor con más de un supervisor en el mes
+- Más cobertura que el plan inicial (más promotores activos a fin de mes que en `cv_first`)
+- POS que no está en `cv_first` (se toma cobertura 1)
+- Supervisor distinto entre `tg` y `h_cv` (gana `tg`)
+- DNI sin datos en `h_cv`, DNI que no tiene 8 dígitos
+- POS sin `id_vv`, zona sin `id_zn`, supervisor sin `id_ur` o sin `id_lv`, filas duplicadas
+
+## Formato SQL
+
+```
+-- promotores: (fecha, id_ur, id_vv, id_ty, id_ps, id_lv, target)
+('2026-11-30',1596,4427,3,1,2,0),
+-- supervisores: (fecha, id_sup_tg, id_zn, id_vv, 'Account_int', tg_sup, id_lv)
+('2026-11-30',1569,7,2951,'RETAIL',5,2),
+```
+
+La fecha por defecto es el último `FECHA_FIN` de `tg` (fin de mes) y se puede cambiar. Si escribes el encabezado `INSERT INTO ... VALUES`, la sentencia sale completa y termina en `;`.
+
+## Estructura
+
+```
+index.html     interfaz
+js/calc.js     lógica pura (sin DOM; en Node: require('./js/calc.js'))
+js/app.js      eventos, lectura del Excel (SheetJS) y renderizado
+data/          opcional: preload.json con datos precargados (no subir al repo)
+```
+
+## Datos personales
+
+El Excel tiene DNI y nombres. No subas `.xlsx` ni `data/preload.json` al repositorio; el `.gitignore` ya los excluye.
